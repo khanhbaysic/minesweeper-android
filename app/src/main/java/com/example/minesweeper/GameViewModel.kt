@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.minesweeper.data.AppLanguage
 import com.example.minesweeper.data.GameStore
 import com.example.minesweeper.data.Record
 import com.example.minesweeper.data.ThemeMode
@@ -19,7 +20,9 @@ data class GameUiState(
     val seconds: Int = 0,
     val flagMode: Boolean = false,
     val records: Map<Difficulty, Record> = emptyMap(),
-    val themeMode: ThemeMode = ThemeMode.LIGHT
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.ENGLISH,
+    val roundId: Int = 0
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -28,7 +31,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val saved = store.load()
     private val mutableState = MutableStateFlow(GameUiState(
         game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, records = store.records(),
-        themeMode = store.themeMode()
+        themeMode = store.themeMode(), language = store.language()
     ))
     val state = mutableState.asStateFlow()
     private var foreground = false
@@ -43,12 +46,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         updateTicker()
     }
 
-    fun toggleMode() { mutableState.value = state.value.copy(flagMode = !state.value.flagMode) }
+    fun selectFlagMode(enabled: Boolean) {
+        mutableState.value = state.value.copy(flagMode = enabled)
+    }
 
     fun selectTheme(mode: ThemeMode) {
         if (mode == state.value.themeMode) return
         mutableState.value = state.value.copy(themeMode = mode)
         store.saveThemeMode(mode)
+    }
+
+    fun selectLanguage(language: AppLanguage) {
+        if (language == state.value.language) return
+        mutableState.value = state.value.copy(language = language)
+        store.saveLanguage(language)
     }
 
     fun tap(index: Int) {
@@ -64,7 +75,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         ticker?.cancel()
         ticker = null
         remainderMillis = 0
-        mutableState.value = state.value.copy(game = engine.newGame(difficulty), seconds = 0, flagMode = false)
+        val current = state.value
+        mutableState.value = current.copy(
+            game = engine.newGame(difficulty), seconds = 0, flagMode = false, roundId = current.roundId + 1
+        )
         persist()
     }
 

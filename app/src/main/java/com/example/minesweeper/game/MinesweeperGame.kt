@@ -2,8 +2,8 @@ package com.example.minesweeper.game
 
 import kotlin.random.Random
 
-enum class Difficulty(val title: String, val rows: Int, val columns: Int, val mines: Int) {
-    EASY("Dễ", 9, 9, 10), MEDIUM("Vừa", 12, 12, 24), HARD("Khó", 16, 16, 50)
+enum class Difficulty(val rows: Int, val columns: Int, val mines: Int) {
+    EASY(9, 9, 10), MEDIUM(12, 12, 24), HARD(16, 16, 50)
 }
 
 enum class GameStatus { READY, PLAYING, WON, LOST }

@@ -13,11 +13,20 @@ class GameStore(context: Context) {
     private val preferences = context.getSharedPreferences("minesweeper", Context.MODE_PRIVATE)
 
     fun themeMode(): ThemeMode = runCatching {
-        ThemeMode.valueOf(preferences.getString("theme_mode", null) ?: return ThemeMode.LIGHT)
-    }.getOrDefault(ThemeMode.LIGHT)
+        ThemeMode.valueOf(preferences.getString("theme_mode", null) ?: return ThemeMode.SYSTEM)
+    }.getOrDefault(ThemeMode.SYSTEM)
 
     fun saveThemeMode(mode: ThemeMode) {
         preferences.edit().putString("theme_mode", mode.name).apply()
+    }
+
+    fun language(): AppLanguage = runCatching {
+        val tag = preferences.getString("language", null)
+        AppLanguage.entries.firstOrNull { it.tag == tag } ?: AppLanguage.ENGLISH
+    }.getOrDefault(AppLanguage.ENGLISH)
+
+    fun saveLanguage(language: AppLanguage) {
+        preferences.edit().putString("language", language.tag).apply()
     }
 
     fun records(): Map<Difficulty, Record> = Difficulty.entries.associateWith { difficulty ->

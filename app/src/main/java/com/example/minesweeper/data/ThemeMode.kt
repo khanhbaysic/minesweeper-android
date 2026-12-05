@@ -1,5 +1,11 @@
 package com.example.minesweeper.data
 
 enum class ThemeMode {
-    LIGHT, DARK
+    SYSTEM, LIGHT, DARK;
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
 }

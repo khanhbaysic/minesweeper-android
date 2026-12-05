@@ -1,5 +1,6 @@
 package com.example.minesweeper.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -21,14 +22,6 @@ data class BoardColors(
     val wrongFlagInk: Color,
     val mineInk: Color,
     val outline: Color,
-    val bevelLight: Color,
-    val bevelShadow: Color,
-    val header: Color,
-    val headerInk: Color,
-    val headerMuted: Color,
-    val headerAccent: Color,
-    val headerDivider: Color,
-    val mineHighlight: Color,
     val clues: List<Color>
 )
 
@@ -38,10 +31,6 @@ val LightBoardColors = BoardColors(
     explosion = Color(0xFFBB4A43), explosionInk = Color.White,
     wrongFlag = Color(0xFFF7DCD4), wrongFlagInk = Color(0xFF972B27),
     mineInk = Color(0xFF203C37), outline = Color(0xFF286553),
-    bevelLight = Color.White.copy(alpha = .4f), bevelShadow = Color.Black.copy(alpha = .2f),
-    header = Color(0xFF203C37), headerInk = Color.White, headerMuted = Color(0xFFBBD7CB),
-    headerAccent = Color(0xFFA7EABA), headerDivider = Color(0xFF45645C),
-    mineHighlight = Color.White.copy(alpha = .7f),
     clues = listOf(Color.Transparent, Color(0xFF215E8A), Color(0xFF16614F), Color(0xFF9D302C),
         Color(0xFF674391), Color(0xFF80501E), Color(0xFF17665F), Color(0xFF203C37), Color(0xFF4E5F55))
 )
@@ -52,11 +41,6 @@ val DarkBoardColors = BoardColors(
     explosion = Color(0xFFAF3437), explosionInk = Color.White,
     wrongFlag = Color(0xFF542F32), wrongFlagInk = Color(0xFFFFB6AA),
     mineInk = Color(0xFFF0F6ED), outline = Color(0xFF78A38F),
-    bevelLight = Color(0xFFB8F1D6).copy(alpha = .3f),
-    bevelShadow = Color.Black.copy(alpha = .35f),
-    header = Color(0xFF1E362D), headerInk = Color(0xFFF0F6ED), headerMuted = Color(0xFFB1CDBD),
-    headerAccent = Color(0xFFA7EABA), headerDivider = Color(0xFF4A6758),
-    mineHighlight = Color(0xFFB7DDCD),
     clues = listOf(Color.Transparent, Color(0xFF91CFFF), Color(0xFF8FE0B1), Color(0xFFFFABA3),
         Color(0xFFD8B5FF), Color(0xFFF2CF88), Color(0xFF8BDED9), Color(0xFFE4EEE6), Color(0xFFBDCCBD))
 )
@@ -67,7 +51,8 @@ private val LightScheme = lightColorScheme(
     primary = Color(0xFF16756A), onPrimary = Color.White,
     background = Color(0xFFF6F7F2), onBackground = Color(0xFF203C37),
     surface = Color(0xFFFAFCF6), onSurface = Color(0xFF203C37),
-    onSurfaceVariant = Color(0xFF53685C),
+    surfaceVariant = Color(0xFFDFE9E2), onSurfaceVariant = Color(0xFF53685C),
+    surfaceContainer = Color(0xFFE9F0E8), surfaceContainerHigh = Color(0xFFE3ECE4),
     secondaryContainer = Color(0xFFE3EEE5), onSecondaryContainer = Color(0xFF203C37),
     error = Color(0xFFBB4A43)
 )
@@ -83,12 +68,12 @@ private val DarkScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF2A3E32)
 )
 
-fun themeBackground(mode: ThemeMode): Color =
-    if (mode == ThemeMode.DARK) DarkScheme.background else LightScheme.background
+fun themeBackground(dark: Boolean): Color =
+    if (dark) DarkScheme.background else LightScheme.background
 
 @Composable
 fun MinesweeperTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val dark = mode == ThemeMode.DARK
+    val dark = mode.isDark(isSystemInDarkTheme())
     CompositionLocalProvider(LocalBoardColors provides if (dark) DarkBoardColors else LightBoardColors) {
         MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
     }

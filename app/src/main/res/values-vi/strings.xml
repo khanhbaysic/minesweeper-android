@@ -1,0 +1,69 @@
+<resources>
+    <string name="more_options">Tùy chọn khác</string>
+    <plurals name="mines_remaining">
+        <item quantity="other">Còn %1$d mìn</item>
+    </plurals>
+    <string name="elapsed_time">Thời gian đã chơi %1$s</string>
+    <string name="reveal_mode">Chế độ mở ô</string>
+    <string name="flag_mode">Chế độ cắm cờ</string>
+    <string name="new_game">Ván mới</string>
+    <string name="difficulty">Độ khó</string>
+    <string name="easy">Dễ</string>
+    <string name="medium">Vừa</string>
+    <string name="hard">Khó</string>
+    <plurals name="difficulty_details">
+        <item quantity="other">%1$d × %2$d · %3$d mìn</item>
+    </plurals>
+    <string name="zoom_in">Phóng to</string>
+    <string name="zoom_out">Thu nhỏ</string>
+    <string name="fit_board">Xem toàn bàn</string>
+    <string name="appearance">Giao diện</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="language">Ngôn ngữ</string>
+    <string name="how_to_play">Cách chơi</string>
+    <string name="help_title">Cách chơi %1$s</string>
+    <string name="help_goal">Mở tất cả ô an toàn để thắng. Chạm mìn sẽ kết thúc ván. Ô mở đầu và các ô liền kề luôn an toàn.</string>
+    <string name="help_clues">Mỗi số cho biết có bao nhiêu mìn trong tám ô xung quanh, kể cả ô chéo.</string>
+    <string name="help_flags">Nhấn giữ để cắm hoặc bỏ cờ. Bạn cũng có thể chọn chế độ cắm cờ rồi chạm ô.</string>
+    <string name="help_chord">Khi số cờ quanh ô số bằng số hiển thị, chạm lại ô số để mở các ô xung quanh còn lại. Cắm cờ sai vẫn có thể khiến bạn thua.</string>
+    <string name="help_zoom">Chụm hoặc tách hai ngón tay để đổi mức thu phóng, rồi kéo để di chuyển. Chọn Xem toàn bàn trong menu để xem lại toàn bộ.</string>
+    <string name="help_resume">Ván chơi được lưu tự động. Đồng hồ tạm dừng khi bạn rời ứng dụng.</string>
+    <string name="statistics">Thống kê</string>
+    <string name="round_summary">%1$s · %2$s</string>
+    <string name="status_ready">Sẵn sàng</string>
+    <string name="status_playing">Đang chơi</string>
+    <string name="status_won">Đã thắng</string>
+    <string name="status_lost">Đã thua</string>
+    <plurals name="safe_progress">
+        <item quantity="other">Đã mở %1$d/%2$d ô an toàn</item>
+    </plurals>
+    <string name="record_counts">Đã chơi %1$d · Thắng %2$d</string>
+    <string name="record_time">Kỷ lục: %1$s</string>
+    <string name="no_record">Chưa có</string>
+    <string name="record_explanation">Ván được tính từ lần mở ô đầu tiên, kể cả khi chơi chưa xong.</string>
+    <string name="close">Đóng</string>
+    <string name="new_game_question">Bắt đầu ván mới?</string>
+    <string name="new_game_explanation">Bắt đầu ván mới sẽ thay bàn cờ hiện tại.</string>
+    <string name="keep_playing">Chơi tiếp</string>
+    <string name="result_won">Bạn thắng rồi!</string>
+    <string name="result_lost">Bạn đã trúng mìn</string>
+    <plurals name="won_summary">
+        <item quantity="other">Bạn đã mở hết %1$d ô an toàn trong %2$s.</item>
+    </plurals>
+    <string name="play_again">Chơi lại</string>
+    <string name="review_board">Xem bàn cờ</string>
+    <string name="cell_description">Hàng %1$d, cột %2$d, %3$s</string>
+    <string name="cell_covered">chưa mở</string>
+    <string name="cell_blank">ô trống</string>
+    <string name="cell_flagged">đã cắm cờ</string>
+    <string name="cell_wrong_flag">cờ sai</string>
+    <string name="cell_mine">mìn</string>
+    <string name="cell_exploded">mìn đã nổ</string>
+    <plurals name="cell_clue">
+        <item quantity="other">%d mìn liền kề</item>
+    </plurals>
+    <string name="cell_reveal_action">Mở ô hoặc mở các ô xung quanh</string>
+    <string name="cell_flag_action">Cắm hoặc bỏ cờ</string>
+</resources>

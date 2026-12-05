@@ -60,3 +60,15 @@ Môi trường kiểm tra là máy ảo Medium Phone API 37. Bộ kiểm thử J
 Ảnh kiểm tra gồm [giao diện Sáng](theme-light.png), [giao diện Tối](theme-dark.png), [hộp chọn](theme-chooser.png), [hướng dẫn Tối](theme-help-dark.png) và [thống kê Tối](theme-stats-dark.png). Các trạng thái kết thúc được ghi lại ở [ván thắng Tối](theme-won-dark.png) và [ván thua Tối](theme-lost-dark.png).
 
 Máy chỉ có system image API 37, nên chưa chạy kiểm tra thiết bị API 26 hoặc TalkBack thực tế. API 26 dùng màu nền dự phòng tối cho biểu tượng điều hướng sáng. Dữ liệu ván chơi gốc trên máy ảo được sao lưu và khôi phục sau khi kiểm tra.
+
+## Kiểm tra giao diện mới ngày 05/12/2026
+
+Bản debug được kiểm tra trên máy ảo MuMu Android 15 (API 35). Gradle tạo APK thành công, cả 17 unit test đều đạt và Android Lint báo 0 lỗi, 9 cảnh báo.
+
+- Toàn bộ bàn cờ hiển thị ngay ở cả ba độ khó. Ván mới cùng độ khó cũng đặt lại mức thu phóng.
+- Chụm hai ngón tay, phóng to từ menu rồi kéo đến hàng và cột cuối. Các thao tác điều hướng giữ nguyên trạng thái ô. Chạm và nhấn giữ vẫn mở ô hoặc cắm cờ theo đúng thao tác.
+- Hủy xác nhận ván mới giữ lại bàn đang chơi. Xác nhận mở bàn mới ở chế độ mở ô và vừa khung nhìn.
+- Đổi ngôn ngữ và giao diện trong ván giữ nguyên cờ, tiến độ, vị trí và mức thu phóng. Chế độ Theo hệ thống cập nhật theo thiết bị ở cả hai chiều sáng và tối.
+- Lựa chọn Tiếng Việt và Tối cùng bàn cờ đang chơi được khôi phục sau khi tắt hẳn và mở lại ứng dụng.
+
+[Ảnh bàn Khó ở giao diện Tối trên màn hình dọc](redesigned-play-screen.png).

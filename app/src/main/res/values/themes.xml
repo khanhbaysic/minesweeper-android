@@ -1,9 +1,16 @@
 <resources>
-    <style name="Theme.Minesweeper" parent="android:style/Theme.Material.Light.NoActionBar">
+    <color name="minesweeper_primary">#16756A</color>
+    <color name="minesweeper_background">#F6F7F2</color>
+    <bool name="minesweeper_light_system_bars">true</bool>
+
+    <style name="Base.Theme.Minesweeper" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F6F7F2</item>
-        <item name="android:navigationBarColor">#F6F7F2</item>
+        <item name="colorPrimary">@color/minesweeper_primary</item>
+        <item name="android:windowBackground">@color/minesweeper_background</item>
+        <item name="android:windowLightStatusBar">@bool/minesweeper_light_system_bars</item>
+        <item name="android:statusBarColor">@color/minesweeper_background</item>
+        <item name="android:navigationBarColor">#111B16</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.Minesweeper" parent="Base.Theme.Minesweeper" />
 </resources>

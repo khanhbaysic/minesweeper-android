@@ -1,3 +1,77 @@
 <resources>
-    <string name="app_name">Dò Mìn</string>
+    <string name="app_name" translatable="false">Minesweeper</string>
+    <string name="more_options">More options</string>
+    <plurals name="mines_remaining">
+        <item quantity="one">%1$d mine remaining</item>
+        <item quantity="other">%1$d mines remaining</item>
+    </plurals>
+    <string name="elapsed_time">Elapsed time %1$s</string>
+    <string name="reveal_mode">Reveal mode</string>
+    <string name="flag_mode">Flag mode</string>
+    <string name="new_game">New game</string>
+    <string name="difficulty">Difficulty</string>
+    <string name="easy">Easy</string>
+    <string name="medium">Medium</string>
+    <string name="hard">Hard</string>
+    <plurals name="difficulty_details">
+        <item quantity="one">%1$d × %2$d · %3$d mine</item>
+        <item quantity="other">%1$d × %2$d · %3$d mines</item>
+    </plurals>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="fit_board">Fit board</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_vietnamese" translatable="false">Tiếng Việt</string>
+    <string name="how_to_play">How to play</string>
+    <string name="help_title">How to play %1$s</string>
+    <string name="help_goal">Open all safe cells to win. A mine ends the round. Your first reveal and its neighbors are safe.</string>
+    <string name="help_clues">Each number tells you how many mines are in the eight surrounding cells, including diagonals.</string>
+    <string name="help_flags">Long-press a cell to place or remove a flag, or select Flag mode and tap.</string>
+    <string name="help_chord">Tap an opened clue again when the flag count around it matches the number. This opens the other neighbors. A misplaced flag can still cause a loss.</string>
+    <string name="help_zoom">Pinch to zoom, then drag to move the board. Use Fit board in the menu to see the whole grid again.</string>
+    <string name="help_resume">Your round saves automatically. The timer pauses when you leave the app.</string>
+    <string name="statistics">Statistics</string>
+    <string name="round_summary">%1$s · %2$s</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_playing">In progress</string>
+    <string name="status_won">Won</string>
+    <string name="status_lost">Lost</string>
+    <plurals name="safe_progress">
+        <item quantity="one">%1$d of %2$d safe cell opened</item>
+        <item quantity="other">%1$d of %2$d safe cells opened</item>
+    </plurals>
+    <string name="record_counts">Played %1$d · Won %2$d</string>
+    <string name="record_time">Best time: %1$s</string>
+    <string name="no_record">None yet</string>
+    <string name="record_explanation">A round counts as played after the first reveal, even if you leave it unfinished.</string>
+    <string name="close">Close</string>
+    <string name="new_game_question">Start a new round?</string>
+    <string name="new_game_explanation">Starting a new round will replace your current board.</string>
+    <string name="keep_playing">Keep playing</string>
+    <string name="result_won">You won!</string>
+    <string name="result_lost">You hit a mine</string>
+    <plurals name="won_summary">
+        <item quantity="one">You cleared the %1$d safe cell in %2$s.</item>
+        <item quantity="other">You cleared all %1$d safe cells in %2$s.</item>
+    </plurals>
+    <string name="play_again">Play again</string>
+    <string name="review_board">Review board</string>
+    <string name="cell_description">Row %1$d, column %2$d, %3$s</string>
+    <string name="cell_covered">covered</string>
+    <string name="cell_blank">empty</string>
+    <string name="cell_flagged">flagged</string>
+    <string name="cell_wrong_flag">incorrect flag</string>
+    <string name="cell_mine">mine</string>
+    <string name="cell_exploded">detonated mine</string>
+    <plurals name="cell_clue">
+        <item quantity="one">%d adjacent mine</item>
+        <item quantity="other">%d adjacent mines</item>
+    </plurals>
+    <string name="cell_reveal_action">Reveal cell or open its neighbors</string>
+    <string name="cell_flag_action">Place or remove a flag</string>
 </resources>

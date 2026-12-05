@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Minesweeper" parent="Base.Theme.Minesweeper">
+        <item name="android:windowLightNavigationBar">@bool/minesweeper_light_system_bars</item>
+        <item name="android:navigationBarColor">@color/minesweeper_background</item>
+    </style>
+</resources>

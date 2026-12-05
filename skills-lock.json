@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "android-design-system-m3": {
+      "commit": "302d994c51d3fc4411e826ea3c6964234cc20c14",
+      "computedHash": "5845ca9f5b703fefd47b1bb5aa100e36df36d4d6a43e32362a630228c463c564",
+      "skillPath": "skills/android-design-system-m3/SKILL.md",
+      "source": "prasad-vennam/Awesome-Android-AI-Agent-Skills",
+      "sourceType": "github"
+    },
+    "android-motion-animations": {
+      "commit": "302d994c51d3fc4411e826ea3c6964234cc20c14",
+      "computedHash": "fd7d2362c7b7131bfa5d6a8385cb050909cecd9765cfed74d734bc5e9b0499e2",
+      "skillPath": "skills/android-motion-animations/SKILL.md",
+      "source": "prasad-vennam/Awesome-Android-AI-Agent-Skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

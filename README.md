@@ -1,8 +1,8 @@
-# Dò Mìn — Project Android
+# Minesweeper — Project Android
 
-Game Minesweeper viết bằng **Kotlin + Jetpack Compose + Material 3**. Chơi offline, giao diện tiếng Việt, không yêu cầu đăng nhập hay quyền truy cập thiết bị.
+Game Minesweeper viết bằng **Kotlin + Jetpack Compose + Material 3**. Chơi offline, hỗ trợ tiếng Anh và tiếng Việt, không yêu cầu đăng nhập hay quyền truy cập thiết bị.
 
-[Ảnh chụp giao diện trên máy ảo](docs/screenshot.png) · [Thuyết minh và kịch bản demo](docs/THUYET_MINH.md) · [Kết quả kiểm tra](docs/KIEM_THU.md)
+[Ảnh chụp giao diện trên máy ảo](docs/redesigned-play-screen.png) · [Thuyết minh và kịch bản demo](docs/THUYET_MINH.md) · [Kết quả kiểm tra](docs/KIEM_THU.md)
 
 ## Chạy bằng Android Studio
 
@@ -33,27 +33,28 @@ app/build/outputs/apk/debug/app-debug.apk
 
 APK debug dùng để học và demo. Khi phát hành cần tạo bản release có chữ ký riêng.
 
-## Đổi giao diện
+## Điều khiển và tùy chọn
 
-Nhấn biểu tượng mặt trời/mặt trăng trên thanh đầu màn hình để mở **Giao diện**. Chọn **Sáng** hoặc **Tối** để đổi màu ngay. Mặc định là Sáng. Lựa chọn được lưu khi mở lại ứng dụng và áp dụng theo lựa chọn của bạn khi thiết bị đổi chế độ sáng/tối.
+Thanh trên cùng hiển thị số mìn còn lại và thời gian. Hai biểu tượng bên dưới bàn cờ chuyển giữa mở ô và cắm cờ. Mở menu ba chấm để bắt đầu ván mới, đổi độ khó, xem hướng dẫn và thống kê, hoặc chỉnh bàn cờ.
 
-Bạn có thể đổi giao diện trong ván. Bàn cờ, cờ đã đặt, mức phóng to, vị trí cuộn và đồng hồ tiếp tục giữ trạng thái chơi.
+- Mỗi ván mới bắt đầu với toàn bộ bàn cờ trong khung nhìn. Tách hai ngón tay để phóng to rồi kéo bàn cờ theo chiều ngang hoặc dọc. Menu cũng có **Zoom in**, **Zoom out** và **Fit board** để phóng to, thu nhỏ hoặc xem toàn bàn.
+- Mở **Appearance** để chọn **System**, **Light** hoặc **Dark**. Mặc định ứng dụng theo giao diện hệ thống.
+- Mở **Language** để chọn **English** hoặc **Tiếng Việt**. Mặc định là tiếng Anh. Ứng dụng ghi nhớ cả ngôn ngữ và giao diện, và bạn có thể đổi ngay trong ván.
 
 ## Tính năng
 
 - Ba mức độ: **Dễ 9 × 9 / 10 mìn**, **Vừa 12 × 12 / 24 mìn**, **Khó 16 × 16 / 50 mìn**.
-- Dùng nút − / + để chọn cỡ ô Gọn, Lớn hoặc Rất lớn. Vuốt ngang để xem thêm cột.
 - Mở ô bằng chạm, cắm/bỏ cờ bằng nhấn giữ hoặc bật chế độ cắm cờ.
 - Ô đầu tiên và các ô xung quanh luôn không có mìn.
 - Tự mở vùng trống bằng thuật toán BFS, tránh đệ quy sâu.
 - Chạm lại ô số đã mở khi có đủ cờ xung quanh để mở nhanh (chord).
 - Thắng khi mở toàn bộ ô an toàn; không bắt buộc tự cắm đủ cờ.
 - Hiển thị mìn và cờ sai khi thua; hộp thoại kết quả có thể đóng để xem bàn cờ.
-- Bộ đếm cờ, đồng hồ, tiến độ, kỷ lục riêng theo độ khó.
+- Số mìn còn lại, đồng hồ và thống kê tiến độ, số ván thắng, kỷ lục theo độ khó.
 - Thống kê số ván bắt đầu và số ván thắng. Ván bỏ dở vẫn được tính là đã chơi.
 - Lưu bàn cờ và thống kê bằng SharedPreferences. Tự khôi phục khi mở lại ứng dụng.
 - Đồng hồ chỉ tính lúc ứng dụng ở foreground, tạm dừng khi ra nền.
-- Xác nhận trước khi bỏ ván đang chơi. Bàn cờ lớn cuộn ngang, màn hình cuộn dọc.
+- Xác nhận trước khi bỏ ván đang chơi.
 
 ## Cấu trúc dễ thuyết trình
 
@@ -63,7 +64,7 @@ app/src/main/java/com/example/minesweeper/
 ├── GameViewModel.kt             # StateFlow, thao tác, đồng hồ, thống kê
 ├── game/MinesweeperGame.kt      # Data model và luật chơi thuần Kotlin
 ├── data/GameStore.kt            # Lưu/đọc JSON bằng SharedPreferences
-└── ui/MinesweeperApp.kt         # UI Compose, bàn cờ, dialog và icon Canvas
+└── ui/                         # Màn hình Compose, bàn cờ, thu phóng và giao diện
 app/src/test/.../game/MinesweeperGameTest.kt
 docs/THUYET_MINH.md              # Giải thích thiết kế, thuật toán và kịch bản demo
 ```
