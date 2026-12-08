@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +36,7 @@ class MainActivity : ComponentActivity() {
         applyAppearance(GameStore(this).themeMode().isDark(systemDark))
         setContent {
             val state = model.state.collectAsStateWithLifecycle().value
+            val view = LocalView.current
             val dark = state.themeMode.isDark(isSystemInDarkTheme())
             LaunchedEffect(dark) { applyAppearance(dark) }
             val configuration = LocalConfiguration.current
@@ -46,8 +49,19 @@ class MainActivity : ComponentActivity() {
                 LocalLayoutDirection provides LayoutDirection.Ltr
             ) {
                 MinesweeperApp(
-                    state, model::tap, model::flag, model::selectFlagMode, model::newGame,
-                    model::selectTheme, model::selectLanguage
+                    state = state,
+                    onTap = { index ->
+                        if (model.tap(index)) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        }
+                    },
+                    onFlag = model::flag,
+                    onSelectFlagMode = model::selectFlagMode,
+                    onNewGame = model::newGame,
+                    onThemeSelected = model::selectTheme,
+                    onLanguageSelected = model::selectLanguage,
+                    onHome = model::showHome,
+                    onResume = model::resumeRound
                 )
             }
         }

@@ -26,46 +26,48 @@ data class BoardColors(
 )
 
 val LightBoardColors = BoardColors(
-    frame = Color(0xFFB8CEC2), covered = Color(0xFF438773), opened = Color(0xFFECF3E9),
-    flag = Color(0xFFF8D782), flagInk = Color(0xFF203C37),
-    explosion = Color(0xFFBB4A43), explosionInk = Color.White,
+    frame = Color(0xFFD7E0F5), covered = Color(0xFF3765E1), opened = Color(0xFFEBF0FA),
+    flag = Color(0xFFFFD16D), flagInk = Color(0xFF2B220B),
+    explosion = Color(0xFFC52D3F), explosionInk = Color.White,
     wrongFlag = Color(0xFFF7DCD4), wrongFlagInk = Color(0xFF972B27),
-    mineInk = Color(0xFF203C37), outline = Color(0xFF286553),
+    mineInk = Color(0xFF182D5A), outline = Color(0xFF2851BD),
     clues = listOf(Color.Transparent, Color(0xFF215E8A), Color(0xFF16614F), Color(0xFF9D302C),
         Color(0xFF674391), Color(0xFF80501E), Color(0xFF17665F), Color(0xFF203C37), Color(0xFF4E5F55))
 )
 
 val DarkBoardColors = BoardColors(
-    frame = Color(0xFF111E1A), covered = Color(0xFF315E50), opened = Color(0xFF202E28),
-    flag = Color(0xFFEAC46B), flagInk = Color(0xFF24362D),
-    explosion = Color(0xFFAF3437), explosionInk = Color.White,
+    frame = Color(0xFF131C30), covered = Color(0xFF345DC9), opened = Color(0xFF1B253A),
+    flag = Color(0xFFFFCC71), flagInk = Color(0xFF2B220B),
+    explosion = Color(0xFFC0364D), explosionInk = Color.White,
     wrongFlag = Color(0xFF542F32), wrongFlagInk = Color(0xFFFFB6AA),
-    mineInk = Color(0xFFF0F6ED), outline = Color(0xFF78A38F),
+    mineInk = Color(0xFFE9EEFF), outline = Color(0xFF5079E2),
     clues = listOf(Color.Transparent, Color(0xFF91CFFF), Color(0xFF8FE0B1), Color(0xFFFFABA3),
         Color(0xFFD8B5FF), Color(0xFFF2CF88), Color(0xFF8BDED9), Color(0xFFE4EEE6), Color(0xFFBDCCBD))
 )
 
 val LocalBoardColors = staticCompositionLocalOf { LightBoardColors }
 
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF16756A), onPrimary = Color.White,
-    background = Color(0xFFF6F7F2), onBackground = Color(0xFF203C37),
-    surface = Color(0xFFFAFCF6), onSurface = Color(0xFF203C37),
-    surfaceVariant = Color(0xFFDFE9E2), onSurfaceVariant = Color(0xFF53685C),
-    surfaceContainer = Color(0xFFE9F0E8), surfaceContainerHigh = Color(0xFFE3ECE4),
-    secondaryContainer = Color(0xFFE3EEE5), onSecondaryContainer = Color(0xFF203C37),
-    error = Color(0xFFBB4A43)
+internal val LightScheme = lightColorScheme(
+    primary = Color(0xFF234FD4), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE5FF), onPrimaryContainer = Color(0xFF102451),
+    background = Color(0xFFF4F6FF), onBackground = Color(0xFF182540),
+    surface = Color(0xFFFAFAFF), onSurface = Color(0xFF182540),
+    surfaceVariant = Color(0xFFE0E7FB), onSurfaceVariant = Color(0xFF465571),
+    secondaryContainer = Color(0xFFDCE5FF), onSecondaryContainer = Color(0xFF102451),
+    surfaceContainer = Color(0xFFEBEFFC), surfaceContainerHigh = Color(0xFFE5EAFA),
+    outline = Color(0xFF657492), error = Color(0xFFB22337)
 )
 
-private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF96D9BB), onPrimary = Color(0xFF10392A),
-    background = Color(0xFF111B16), onBackground = Color(0xFFE4EEE6),
-    surface = Color(0xFF1B2922), onSurface = Color(0xFFE4EEE6),
-    surfaceVariant = Color(0xFF34483C), onSurfaceVariant = Color(0xFFBDCCBD),
-    secondaryContainer = Color(0xFF294C3B), onSecondaryContainer = Color(0xFFC5F1D5),
-    error = Color(0xFFFFB6AA), onError = Color(0xFF640E16),
-    outline = Color(0xFF899C8D), surfaceContainer = Color(0xFF24382C),
-    surfaceContainerHigh = Color(0xFF2A3E32)
+internal val DarkScheme = darkColorScheme(
+    primary = Color(0xFFA7BCFF), onPrimary = Color(0xFF14295D),
+    primaryContainer = Color(0xFF233C7E), onPrimaryContainer = Color(0xFFE3EAFF),
+    background = Color(0xFF111725), onBackground = Color(0xFFE8EEFF),
+    surface = Color(0xFF192237), onSurface = Color(0xFFE8EEFF),
+    surfaceVariant = Color(0xFF273451), onSurfaceVariant = Color(0xFFBCC9E6),
+    secondaryContainer = Color(0xFF253C70), onSecondaryContainer = Color(0xFFDBE5FF),
+    error = Color(0xFFFFB1BD), onError = Color(0xFF650F23),
+    outline = Color(0xFF8999BC), surfaceContainer = Color(0xFF1D2942),
+    surfaceContainerHigh = Color(0xFF26344F)
 )
 
 fun themeBackground(dark: Boolean): Color =
@@ -75,6 +77,10 @@ fun themeBackground(dark: Boolean): Color =
 fun MinesweeperTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     val dark = mode.isDark(isSystemInDarkTheme())
     CompositionLocalProvider(LocalBoardColors provides if (dark) DarkBoardColors else LightBoardColors) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+        MaterialTheme(
+            colorScheme = if (dark) DarkScheme else LightScheme,
+            typography = MinesweeperTypography,
+            content = content
+        )
     }
 }

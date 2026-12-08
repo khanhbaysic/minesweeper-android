@@ -1,6 +1,11 @@
 <resources>
     <string name="app_name" translatable="false">Minesweeper</string>
     <string name="more_options">More options</string>
+    <string name="return_to_start">Back to start</string>
+    <string name="resume_round">Resume game</string>
+    <string name="easier_difficulty">Lower difficulty</string>
+    <string name="harder_difficulty">Raise difficulty</string>
+    <string name="recent_matches">Recent matches</string>
     <plurals name="mines_remaining">
         <item quantity="one">%1$d mine remaining</item>
         <item quantity="other">%1$d mines remaining</item>
@@ -34,7 +39,7 @@
     <string name="help_flags">Long-press a cell to place or remove a flag, or select Flag mode and tap.</string>
     <string name="help_chord">Tap an opened clue again when the flag count around it matches the number. This opens the other neighbors. A misplaced flag can still cause a loss.</string>
     <string name="help_zoom">Pinch to zoom, then drag to move the board. Use Fit board in the menu to see the whole grid again.</string>
-    <string name="help_resume">Your round saves automatically. The timer pauses when you leave the app.</string>
+    <string name="help_resume">Your round saves automatically. The timer pauses on the start screen and when you leave the app.</string>
     <string name="statistics">Statistics</string>
     <string name="round_summary">%1$s · %2$s</string>
     <string name="status_ready">Ready</string>
@@ -55,12 +60,6 @@
     <string name="keep_playing">Keep playing</string>
     <string name="result_won">You won!</string>
     <string name="result_lost">You hit a mine</string>
-    <plurals name="won_summary">
-        <item quantity="one">You cleared the %1$d safe cell in %2$s.</item>
-        <item quantity="other">You cleared all %1$d safe cells in %2$s.</item>
-    </plurals>
-    <string name="play_again">Play again</string>
-    <string name="review_board">Review board</string>
     <string name="cell_description">Row %1$d, column %2$d, %3$s</string>
     <string name="cell_covered">covered</string>
     <string name="cell_blank">empty</string>

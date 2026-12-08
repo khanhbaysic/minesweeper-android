@@ -3,6 +3,7 @@ package com.example.minesweeper.ui
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -46,6 +47,16 @@ internal data class BoardGeometry(val viewport: IntSize, val board: IntSize) {
         return anchor + (offset - anchor) * (toScale / fromScale)
     }
 
+    fun offsetToShowCell(offset: Offset, scale: Float, row: Int, column: Int, rows: Int, columns: Int): Offset {
+        val tileWidth = board.width * scale / columns
+        val tileHeight = board.height * scale / rows
+        val cell = offset + Offset((column + .5f - columns / 2f) * tileWidth, (row + .5f - rows / 2f) * tileHeight)
+        val xLimit = ((viewport.width - tileWidth) / 2f).coerceAtLeast(0f)
+        val yLimit = ((viewport.height - tileHeight) / 2f).coerceAtLeast(0f)
+        val visible = Offset(cell.x.coerceIn(-xLimit, xLimit), cell.y.coerceIn(-yLimit, yLimit))
+        return clamp(offset + visible - cell, scale)
+    }
+
     companion object {
         fun fitTilePixels(viewport: IntSize, rows: Int, columns: Int): Int =
             minOf(viewport.width / columns, viewport.height / rows)
@@ -60,6 +71,8 @@ internal class BoardViewport(private val scope: CoroutineScope) {
     private var geometry by mutableStateOf<BoardGeometry?>(null)
     private var animation: Job? = null
 
+    var isFittingAfterLoss by mutableStateOf(false)
+        private set
     val scale get() = transform.scale
     val isZoomed get() = scale > 1f
     val canZoomIn get() = geometry?.let { scale < it.maxScale } == true
@@ -95,8 +108,34 @@ internal class BoardViewport(private val scope: CoroutineScope) {
         animateTo(geometry, 1f, Offset.Zero)
     }
 
+    suspend fun fitAfterLoss(durationMillis: Int) {
+        if (!isZoomed) return
+        stopAnimation()
+        val start = transform
+        val detonationPauseMillis = 90
+        isFittingAfterLoss = true
+        try {
+            animate(0f, 1f, animationSpec = tween(durationMillis - detonationPauseMillis, delayMillis = detonationPauseMillis)) { progress, _ ->
+                val remaining = 1f - progress
+                transform = BoardTransform(
+                    scale = 1f + (start.scale - 1f) * remaining,
+                    panFraction = start.panFraction * remaining
+                )
+            }
+        } finally {
+            transform = BoardTransform()
+            isFittingAfterLoss = false
+        }
+    }
+
     fun stopAnimation() {
         animation?.cancel()
+    }
+
+    fun showCell(row: Int, column: Int, rows: Int, columns: Int) {
+        val geometry = geometry ?: return
+        stopAnimation()
+        applyTransform(geometry, scale, geometry.offsetToShowCell(offset(geometry), scale, row, column, rows, columns))
     }
 
     private fun animateTo(geometry: BoardGeometry, targetScale: Float, targetOffset: Offset) {
@@ -133,7 +172,10 @@ internal class BoardViewport(private val scope: CoroutineScope) {
 
     companion object {
         fun saver(scope: CoroutineScope) = listSaver<BoardViewport, Float>(
-            save = { listOf(it.scale, it.transform.panFraction.x, it.transform.panFraction.y) },
+            save = { viewport ->
+                val savedTransform = if (viewport.isFittingAfterLoss) BoardTransform() else viewport.transform
+                listOf(savedTransform.scale, savedTransform.panFraction.x, savedTransform.panFraction.y)
+            },
             restore = { values ->
                 BoardViewport(scope).apply {
                     transform = BoardTransform(values[0], Offset(values[1], values[2]))

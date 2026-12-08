@@ -2,7 +2,7 @@
 
 Game Minesweeper viết bằng **Kotlin + Jetpack Compose + Material 3**. Chơi offline, hỗ trợ tiếng Anh và tiếng Việt, không yêu cầu đăng nhập hay quyền truy cập thiết bị.
 
-[Ảnh chụp giao diện trên máy ảo](docs/redesigned-play-screen.png) · [Thuyết minh và kịch bản demo](docs/THUYET_MINH.md) · [Kết quả kiểm tra](docs/KIEM_THU.md)
+[Màn hình bắt đầu (bản trước)](docs/round-start.png) · [Ván thắng](docs/round-win.png) · [Ván thua](docs/round-loss.png) · [Thuyết minh và kịch bản demo](docs/THUYET_MINH.md) · [Kết quả kiểm tra](docs/KIEM_THU.md)
 
 ## Chạy bằng Android Studio
 
@@ -35,7 +35,9 @@ APK debug dùng để học và demo. Khi phát hành cần tạo bản release 
 
 ## Điều khiển và tùy chọn
 
-Thanh trên cùng hiển thị số mìn còn lại và thời gian. Hai biểu tượng bên dưới bàn cờ chuyển giữa mở ô và cắm cờ. Mở menu ba chấm để bắt đầu ván mới, đổi độ khó, xem hướng dẫn và thống kê, hoặc chỉnh bàn cờ.
+Ở màn hình bắt đầu, dùng mũi tên trái và phải để chọn độ khó, rồi bấm **New Game**. Trong ván, mũi tên ở góc trên bên trái đưa bạn về màn hình bắt đầu và tạm dừng đồng hồ. Bấm **Resume game** để chơi tiếp.
+
+Thanh trên cùng của bàn cờ hiển thị số mìn còn lại và thời gian. Hai biểu tượng bên dưới bàn cờ chuyển giữa mở ô và cắm cờ. Menu ba chấm có tùy chọn xem hướng dẫn, thống kê và chỉnh bàn cờ.
 
 - Mỗi ván mới bắt đầu với toàn bộ bàn cờ trong khung nhìn. Tách hai ngón tay để phóng to rồi kéo bàn cờ theo chiều ngang hoặc dọc. Menu cũng có **Zoom in**, **Zoom out** và **Fit board** để phóng to, thu nhỏ hoặc xem toàn bàn.
 - Mở **Appearance** để chọn **System**, **Light** hoặc **Dark**. Mặc định ứng dụng theo giao diện hệ thống.
@@ -49,11 +51,12 @@ Thanh trên cùng hiển thị số mìn còn lại và thời gian. Hai biểu 
 - Tự mở vùng trống bằng thuật toán BFS, tránh đệ quy sâu.
 - Chạm lại ô số đã mở khi có đủ cờ xung quanh để mở nhanh (chord).
 - Thắng khi mở toàn bộ ô an toàn; không bắt buộc tự cắm đủ cờ.
-- Hiển thị mìn và cờ sai khi thua; hộp thoại kết quả có thể đóng để xem bàn cờ.
+- Ô thu nhẹ khi chạm rồi trở về kích thước ban đầu. Khi thua, ô phát nổ chuyển đỏ, điện thoại rung nhẹ một lần nếu bật rung khi chạm, và các quả mìn lần lượt hiện lên với hiệu ứng phóng nhẹ từ tâm vụ nổ. Chọn độ khó và bắt đầu ván mới ngay bên dưới bàn cờ.
+- Khi thắng, ứng dụng hiển thị tối đa năm ván hoàn thành gần nhất ở cùng độ khó. Bấm **Close** để hiện nút bắt đầu ván mới và bộ chọn độ khó.
 - Số mìn còn lại, đồng hồ và thống kê tiến độ, số ván thắng, kỷ lục theo độ khó.
 - Thống kê số ván bắt đầu và số ván thắng. Ván bỏ dở vẫn được tính là đã chơi.
-- Lưu bàn cờ và thống kê bằng SharedPreferences. Tự khôi phục khi mở lại ứng dụng.
-- Đồng hồ chỉ tính lúc ứng dụng ở foreground, tạm dừng khi ra nền.
+- Lưu bàn cờ, thống kê và các ván gần đây bằng SharedPreferences. Dùng **Resume game** khi mở lại ứng dụng để tiếp tục ván dở.
+- Đồng hồ chỉ tính khi bàn cờ đang mở và ứng dụng ở foreground.
 - Xác nhận trước khi bỏ ván đang chơi.
 
 ## Cấu trúc dễ thuyết trình

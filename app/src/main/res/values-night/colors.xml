@@ -1,5 +1,5 @@
 <resources>
-    <color name="minesweeper_primary">#96D9BB</color>
-    <color name="minesweeper_background">#111B16</color>
+    <color name="minesweeper_primary">#A7BCFF</color>
+    <color name="minesweeper_background">@color/minesweeper_dark_background</color>
     <bool name="minesweeper_light_system_bars">false</bool>
 </resources>

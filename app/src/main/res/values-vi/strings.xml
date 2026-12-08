@@ -1,5 +1,10 @@
 <resources>
     <string name="more_options">Tùy chọn khác</string>
+    <string name="return_to_start">Về màn hình bắt đầu</string>
+    <string name="resume_round">Tiếp tục ván</string>
+    <string name="easier_difficulty">Giảm độ khó</string>
+    <string name="harder_difficulty">Tăng độ khó</string>
+    <string name="recent_matches">Các ván gần đây</string>
     <plurals name="mines_remaining">
         <item quantity="other">Còn %1$d mìn</item>
     </plurals>
@@ -29,7 +34,7 @@
     <string name="help_flags">Nhấn giữ để cắm hoặc bỏ cờ. Bạn cũng có thể chọn chế độ cắm cờ rồi chạm ô.</string>
     <string name="help_chord">Khi số cờ quanh ô số bằng số hiển thị, chạm lại ô số để mở các ô xung quanh còn lại. Cắm cờ sai vẫn có thể khiến bạn thua.</string>
     <string name="help_zoom">Chụm hoặc tách hai ngón tay để đổi mức thu phóng, rồi kéo để di chuyển. Chọn Xem toàn bàn trong menu để xem lại toàn bộ.</string>
-    <string name="help_resume">Ván chơi được lưu tự động. Đồng hồ tạm dừng khi bạn rời ứng dụng.</string>
+    <string name="help_resume">Ván chơi được lưu tự động. Đồng hồ tạm dừng khi bạn về màn hình bắt đầu hoặc rời ứng dụng.</string>
     <string name="statistics">Thống kê</string>
     <string name="round_summary">%1$s · %2$s</string>
     <string name="status_ready">Sẵn sàng</string>
@@ -49,11 +54,6 @@
     <string name="keep_playing">Chơi tiếp</string>
     <string name="result_won">Bạn thắng rồi!</string>
     <string name="result_lost">Bạn đã trúng mìn</string>
-    <plurals name="won_summary">
-        <item quantity="other">Bạn đã mở hết %1$d ô an toàn trong %2$s.</item>
-    </plurals>
-    <string name="play_again">Chơi lại</string>
-    <string name="review_board">Xem bàn cờ</string>
     <string name="cell_description">Hàng %1$d, cột %2$d, %3$s</string>
     <string name="cell_covered">chưa mở</string>
     <string name="cell_blank">ô trống</string>

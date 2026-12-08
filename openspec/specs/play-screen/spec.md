@@ -7,7 +7,7 @@ Describe how players operate and inspect the board on the Vietnamese Android scr
 ## Requirements
 
 ### Requirement: Board input
-The screen SHALL support tap to reveal and long press to toggle a flag. Flag mode SHALL make taps on covered cells toggle flags while retaining the numbered-cell action on opened clues.
+The screen SHALL support tap to reveal and long press to toggle a flag. Flag mode SHALL make taps on covered cells toggle flags while retaining the numbered-cell action on opened clues. Dragging or pinching the board SHALL leave cells unchanged.
 
 #### Scenario: Switch between flagging and opening
 - **WHEN** the player enables flag mode and taps a covered cell twice with flags available
@@ -15,36 +15,196 @@ The screen SHALL support tap to reveal and long press to toggle a flag. Flag mod
 
 #### Scenario: Inspect a cell with accessibility services
 - **WHEN** a player focuses a cell
-- **THEN** its description gives its one-based row and column and its visible state, including the clue for a revealed numbered cell.
+- **THEN** its description in the selected language gives its one-based row and column and its visible state, including the clue for a revealed numbered cell.
+
+#### Scenario: Drag or pinch across playable cells
+- **WHEN** the player starts a drag or pinch over a covered or revealed cell in either input mode
+- **THEN** the gesture does not reveal a cell, toggle a flag, open neighbors, or start the timer on a ready board.
 
 ### Requirement: Board size and navigation
-The screen SHALL offer three zoom levels, Gọn, Lớn, and Rất lớn, with Lớn initially selected. The board SHALL support horizontal scrolling when it overflows. The flag-mode and new-game controls SHALL stay at the bottom while the content scrolls vertically.
+The board SHALL start centered and fitted within the available width and height, with all rows and columns visible. Players SHALL be able to pinch to zoom, pan independently on each overflowing axis, and use Zoom in, Zoom out, and Fit board from the three-dot menu. The board SHALL stay clipped to its viewport while the controls stay fixed.
+
+#### Scenario: Start a new round
+- **WHEN** a fresh round opens at any difficulty, including from a result screen or after confirmation from a zoomed round
+- **THEN** all cells are visible before the first reveal, with the board centered and no panning needed to see its edges.
 
 #### Scenario: Enlarge an active board
-- **WHEN** the player presses + from Lớn
-- **THEN** Rất lớn is selected, further enlargement is disabled, and the same board can be explored by scrolling. Pressing − returns to Lớn.
+- **WHEN** the player pinches or uses Zoom in until the board exceeds both viewport dimensions
+- **THEN** the same board can be panned up, down, left, and right, including to the first and last rows and columns, while the header and controls remain reachable.
+
+#### Scenario: Restore the complete board
+- **WHEN** the player chooses Fit board from an enlarged and panned view
+- **THEN** the viewport recenters and shows every cell without changing the round.
+
+#### Scenario: Review an enlarged finished board
+- **WHEN** the player closes the win results or the loss reveal finishes and the player zooms or pans the finished board
+- **THEN** the viewport responds and the finished board remains available for inspection.
 
 ### Requirement: Round information and help
-The screen SHALL show the round status, mine count minus placed flags, elapsed minutes and seconds, best time for the selected difficulty, and revealed safe cells out of total safe cells. It SHALL provide Vietnamese instructions and a statistics view for all difficulties.
+The play screen SHALL display remaining mines and elapsed time as icons with numeric values. The three-dot menu SHALL provide help and statistics in the selected language. Statistics SHALL show current difficulty, round status, and safe-cell progress, plus attempts, wins, and best times for all difficulties.
 
 #### Scenario: First visit
-- **WHEN** a new player views a fresh Dễ game
-- **THEN** the screen shows 10 remaining mines, 00:00 elapsed, a dash for the missing record, and 0 of 71 safe cells open.
+- **WHEN** a new player views a fresh Easy game
+- **THEN** the header shows 10 remaining mines and 00:00 elapsed, and the statistics view shows a ready round, 0 of 71 safe cells opened, and no best time for Easy.
 
 ### Requirement: Replace an active board
-The screen SHALL request confirmation before starting a new round or changing difficulty during play. Starting a new round from a ready or finished board SHALL take effect immediately.
+The app SHALL request confirmation before replacing an in-progress round, whether New Game is chosen on the start screen or the player starts a round from the play screen. Moving the start-screen selector SHALL only set the next round's difficulty. Starting a new round from a ready or finished board SHALL take effect immediately.
 
 #### Scenario: Cancel a difficulty change
-- **WHEN** the player selects Khó during a Dễ round and chooses Chơi tiếp
-- **THEN** the current Dễ round continues with its existing layout and progress.
+- **WHEN** the player attempts to replace a paused Easy round with Hard from the start screen and dismisses the confirmation
+- **THEN** the start screen stays open and Resume still opens the Easy board at its previous progress, input mode, and viewport.
 
 #### Scenario: Confirm a difficulty change
-- **WHEN** the player confirms the same change
-- **THEN** a fresh Khó board appears with zero elapsed time and flag mode off.
+- **WHEN** the player confirms a change from Easy to Hard during play or while the Easy round is paused
+- **THEN** a fresh Hard board appears fitted to the viewport with zero elapsed time and reveal mode selected.
 
 ### Requirement: Result and board review
-The screen SHALL offer replay at the current difficulty or review of the finished board after a win or loss.
+A won board SHALL display a win panel with the completed round's difficulty and recent match results, followed by a Close button. Close SHALL replace the panel with the difficulty selector and New Game. A lost board SHALL fade in the difficulty selector and New Game after the mine reveal and zoom-out. The loss layout SHALL reserve the controls' space while they are hidden so the board does not shift when they appear. Both outcomes SHALL keep the finished board available for read-only inspection.
+
+#### Scenario: Close the win results
+- **WHEN** a player wins and then selects Close under the recent matches
+- **THEN** the result list disappears, the selector starts at the completed round's difficulty, and New Game starts a fresh round at the currently selected difficulty.
 
 #### Scenario: Inspect a loss
-- **WHEN** the player chooses Xem bàn cờ after hitting a mine
-- **THEN** the screen displays all mines, highlights the detonated mine, and marks flags placed on safe cells as incorrect.
+- **WHEN** a mine is opened and the loss reveal finishes
+- **THEN** all mines are visible, the detonated mine is red, incorrect flags are marked, and the next-round controls appear in their reserved space without shifting the board.
+
+#### Scenario: Reach the next-round controls in portrait
+- **WHEN** the loss reveal has finished or the player has closed the win results and the portrait viewport has extra vertical space
+- **THEN** the difficulty selector and New Game sit just below the finished board, with the board and controls centered together in the content area. Extra space remains outside the group, away from the gap between the board and controls.
+
+#### Scenario: Use the controls on a compact or wide screen
+- **WHEN** the finished board is displayed in a shorter portrait viewport or a wide layout
+- **THEN** the selector and New Game remain visible and usable, and the board stays available for zooming or panning. The existing side-by-side arrangement is retained in wide layouts.
+
+### Requirement: Icon-led controls and overflow
+The screen SHALL provide a visible reveal and flag selector with a clear selected state. The three-dot menu SHALL provide new game, difficulty, board view controls, appearance, language, help, and statistics. Icon controls SHALL have localized accessible names, with selection state exposed for the active input mode.
+
+#### Scenario: Access secondary actions
+- **WHEN** the player opens the three-dot menu on the play screen
+- **THEN** they can reach each secondary action while the mine count, timer, and input mode have dedicated places on the play screen.
+
+#### Scenario: Identify the selected mode with a screen reader
+- **WHEN** the player focuses the reveal and flag controls after selecting flag mode
+- **THEN** the controls announce their functions in the selected language and indicate that flag mode is active.
+
+### Requirement: Start screen and return arrow
+The app SHALL open to a start screen with the Minesweeper app icon, a difficulty selector, and New Game. The app SHALL expose Resume for an unfinished round with progress. The play screen and both result states SHALL show a localized top-left Back arrow that returns directly to the start screen, including while the win results or loss reveal are visible.
+
+#### Scenario: Launch without a round
+- **WHEN** the app is opened without a resumable round
+- **THEN** the start screen shows the app icon, the selector with Easy on a fresh installation, and New Game.
+
+#### Scenario: Return while playing
+- **WHEN** the player chooses Back on an in-progress board
+- **THEN** the start screen appears and Resume remains available for that board.
+
+#### Scenario: Return from a result
+- **WHEN** the player chooses Back while the win results or loss reveal are visible
+- **THEN** the start screen appears without requiring Close or waiting for the reveal to end.
+
+### Requirement: Directional difficulty selector
+The start screen and result controls SHALL offer left and right arrows to step through Easy, Medium, and Hard in order. Difficulty labels and arrow descriptions SHALL use the selected language. A selection change SHALL slide the old and new labels horizontally in the direction of navigation. Disabled system animations SHALL make the label change immediate.
+
+#### Scenario: Move to a harder difficulty
+- **WHEN** the player presses the right arrow on Easy
+- **THEN** Easy slides out to the left, Medium enters from the right, and New Game targets Medium.
+
+#### Scenario: Move to an easier difficulty
+- **WHEN** the player presses the left arrow on Medium
+- **THEN** Medium slides out to the right, Easy enters from the left, and the left arrow is disabled at Easy.
+
+#### Scenario: Reach the hardest difficulty
+- **WHEN** Hard is selected
+- **THEN** the right arrow is disabled and the available left arrow steps back to Medium.
+
+### Requirement: Radial mine reveal on loss
+On a loss, the detonated mine SHALL be visible immediately on a red cell. Other mines SHALL become visible as an expanding circle in board coordinates reaches them, ordered by distance from the detonated mine. The board SHALL reject reveal and flag input as soon as the loss begins. With system animations disabled, the final board SHALL appear immediately.
+
+#### Scenario: Reveal mines outward from the impact
+- **WHEN** a loss occurs with mines at different distances from the detonation
+- **THEN** the origin appears red first, closer mines appear before farther mines, and mines at the same distance appear together.
+
+#### Scenario: Detonate a mine via a numbered clue
+- **WHEN** opening neighbors from a clue detonates a mine
+- **THEN** the red cell and the center of the reveal are the actual mine, and the player can see the origin on a zoomed board.
+
+#### Scenario: Finish without animation
+- **WHEN** the player loses with system animations disabled
+- **THEN** the board shows the red detonation, all mines, and incorrect flags immediately, and the next-round controls are available.
+
+### Requirement: Vibrant round screen palette
+The start, play, and result screens SHALL use a vibrant cobalt accent adapted to light and dark appearances, including the primary action and covered tiles. Clues and text SHALL remain legible, and the detonated cell SHALL be visibly red in either appearance.
+
+#### Scenario: Inspect both appearances
+- **WHEN** a player opens the start screen and reviews a lost board in each appearance
+- **THEN** the primary action and covered tiles use the blue accent, clue text is legible, and the red detonation is distinct from other cell states.
+
+### Requirement: Single detonation haptic
+The round-ending mine SHALL trigger at most one brief haptic pulse when it detonates, subject to the device's available haptics and touch-feedback setting. The pulse SHALL be tied to the move that causes the loss, including when a numbered clue opens a mine.
+
+#### Scenario: Open a mine directly or through a clue
+- **WHEN** a playable move opens a mine and ends the round on a device with touch feedback enabled
+- **THEN** the app requests one pulse immediately for the detonation. The other mines revealed by the wave trigger no loss pulse.
+
+#### Scenario: Revisit a completed loss
+- **WHEN** the player rotates the device, changes appearance, returns from the background, or revisits a finished loss
+- **THEN** the detonation pulse does not repeat. A later loss in a new round can trigger its own single pulse.
+
+#### Scenario: Play with touch feedback disabled
+- **WHEN** a mine ends the round with system touch feedback disabled
+- **THEN** the loss visuals proceed without vibration.
+
+### Requirement: Mine appearance animation
+During a fresh loss, each mine symbol SHALL briefly grow and settle as it becomes visible. The detonated cell SHALL turn red immediately, and the symbols SHALL still appear outward in the existing distance order. The animation SHALL respect the system animation setting and leave the final mine symbols stationary.
+
+#### Scenario: Watch the mine reveal
+- **WHEN** a loss shows a detonated mine and other mines at different distances
+- **THEN** the first symbol animates on the red cell, each following symbol animates as the wave reaches it, and nearer mines appear before farther mines.
+
+#### Scenario: Review or skip the motion
+- **WHEN** the player views a finished board after the animation or loses with system animations disabled
+- **THEN** the mines render at their final size, and the player can use the next-round controls.
+
+### Requirement: Cell tap animation
+Tapping a playable cell SHALL give it a brief press-and-release animation without shifting the board, changing the hit target, or delaying the tap action. A canceled press SHALL return the cell to its normal appearance. The animation SHALL respect the system animation setting.
+
+#### Scenario: Tap a cell
+- **WHEN** the player taps a cell to reveal it, flag it in flag mode, or act on a numbered clue
+- **THEN** the tapped tile responds visibly and settles while the existing action takes effect immediately.
+
+#### Scenario: Start a pan or pinch on a cell
+- **WHEN** a touch on a cell turns into a board gesture
+- **THEN** the press feedback clears, the tile settles, and the gesture neither activates a cell nor animates it as a completed tap.
+
+#### Scenario: Play with animations disabled
+- **WHEN** a player taps a cell with system animations disabled
+- **THEN** the normal cell action still takes effect immediately, with no press motion.
+
+### Requirement: Safe-cell reveal animation
+Newly opened safe cells SHALL fade into their revealed appearance, including their clues. An opening that reveals multiple cells SHALL stagger the animation outward from the tapped cell. The animation SHALL honor Android's animation setting.
+
+#### Scenario: Reveal cells on a first tap or matching chord
+- **WHEN** a player opens the first cell or opens neighbors by tapping a clue with a matching flag count
+- **THEN** the newly opened cells fade into view outward from the tapped cell, with all game actions and clues available immediately.
+
+### Requirement: Detonation screen motion
+The first detonation that ends a round SHALL cause one brief lateral screen shake. A zoomed or panned board SHALL smoothly recenter and fit all cells during the mine reveal. With system animations disabled, the full board and available result controls SHALL appear immediately.
+
+#### Scenario: Lose while zoomed in
+- **WHEN** a direct tap or an incorrect chord detonates a mine on a zoomed board
+- **THEN** the view briefly shakes, then settles at a centered full-board fit before the next-round controls fade in.
+
+### Requirement: Screen fades
+The app SHALL fade between the start screen and board and when showing or dismissing the win history. The outgoing content SHALL stop accepting input when the transition begins. The fades SHALL honor Android's animation setting.
+
+#### Scenario: Return to and resume a round
+- **WHEN** a player goes to the start screen and resumes an in-progress round
+- **THEN** the active screen fades in and the round retains its progress.
+
+### Requirement: English and Vietnamese typography
+The app SHALL render its English and Vietnamese UI text and board clues with the supplied Product Sans Medium font. The mine counter, timer, and match times SHALL use fixed-width digits.
+
+#### Scenario: Switch the interface language
+- **WHEN** the player switches between English and Vietnamese
+- **THEN** the selected language uses the same UI typeface and its accented characters remain readable.

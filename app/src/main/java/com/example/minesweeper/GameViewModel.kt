@@ -6,8 +6,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.minesweeper.data.AppLanguage
 import com.example.minesweeper.data.GameStore
+import com.example.minesweeper.data.MatchResult
 import com.example.minesweeper.data.Record
 import com.example.minesweeper.data.ThemeMode
+import com.example.minesweeper.data.recordCompletion
 import com.example.minesweeper.game.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,8 +24,14 @@ data class GameUiState(
     val records: Map<Difficulty, Record> = emptyMap(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.ENGLISH,
-    val roundId: Int = 0
-)
+    val roundId: Int = 0,
+    val boardOpen: Boolean = false,
+    val recentMatches: Map<Difficulty, List<MatchResult>> = emptyMap(),
+    val revealOrigin: Int? = null
+) {
+    val canResume: Boolean
+        get() = game.status == GameStatus.PLAYING || (game.status == GameStatus.READY && game.flags > 0)
+}
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = MinesweeperGame()
@@ -31,7 +39,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val saved = store.load()
     private val mutableState = MutableStateFlow(GameUiState(
         game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, records = store.records(),
-        themeMode = store.themeMode(), language = store.language()
+        themeMode = store.themeMode(), language = store.language(), recentMatches = store.recentMatches()
     ))
     val state = mutableState.asStateFlow()
     private var foreground = false
@@ -50,6 +58,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.value = state.value.copy(flagMode = enabled)
     }
 
+    fun showHome() {
+        if (!state.value.boardOpen) return
+        updateClock()
+        mutableState.value = state.value.copy(boardOpen = false)
+        updateTicker()
+        persist()
+    }
+
+    fun resumeRound() {
+        if (!state.value.canResume) return
+        mutableState.value = state.value.copy(boardOpen = true)
+        updateTicker()
+    }
+
     fun selectTheme(mode: ThemeMode) {
         if (mode == state.value.themeMode) return
         mutableState.value = state.value.copy(themeMode = mode)
@@ -62,10 +84,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         store.saveLanguage(language)
     }
 
-    fun tap(index: Int) {
+    fun tap(index: Int): Boolean {
         val current = state.value
-        if (current.flagMode && !current.game.cells[index].revealed) flag(index)
-        else changeBoard(engine.reveal(current.game, index))
+        val game = current.game
+        if (!current.boardOpen || game.finished || index !in game.cells.indices) return false
+        if (current.flagMode && !game.cells[index].revealed) {
+            flag(index)
+            return false
+        }
+        val next = engine.reveal(game, index)
+        changeBoard(next, revealOrigin = index)
+        return next.status == GameStatus.LOST
     }
 
     fun flag(index: Int) { changeBoard(engine.toggleFlag(state.value.game, index)) }
@@ -77,12 +106,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         remainderMillis = 0
         val current = state.value
         mutableState.value = current.copy(
-            game = engine.newGame(difficulty), seconds = 0, flagMode = false, roundId = current.roundId + 1
+            game = engine.newGame(difficulty), seconds = 0, flagMode = false,
+            roundId = current.roundId + 1, boardOpen = true, revealOrigin = null
         )
         persist()
     }
 
-    private fun changeBoard(game: GameState) {
+    private fun changeBoard(game: GameState, revealOrigin: Int? = null) {
         if (game == state.value.game) return
         updateClock()
         val before = state.value
@@ -97,13 +127,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             records = records + (game.difficulty to record.copy(won = record.won + 1,
                 bestSeconds = record.bestSeconds?.let { minOf(it, before.seconds) } ?: before.seconds))
         }
-        mutableState.value = before.copy(game = game, records = records)
+        val history = before.recentMatches.recordCompletion(before.game, game, before.seconds, System.currentTimeMillis())
+        mutableState.value = before.copy(
+            game = game, records = records, recentMatches = history,
+            revealOrigin = revealOrigin ?: before.revealOrigin
+        )
         updateTicker()
         persist()
     }
 
     private fun updateTicker() {
-        val shouldRun = foreground && state.value.game.status == GameStatus.PLAYING
+        val current = state.value
+        val shouldRun = foreground && current.boardOpen && current.game.status == GameStatus.PLAYING
         if (!shouldRun) { ticker?.cancel(); ticker = null; return }
         if (ticker?.isActive == true) return
         lastTick = SystemClock.elapsedRealtime()
@@ -127,5 +162,5 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun persist() = store.save(state.value.game, state.value.seconds, state.value.records)
+    private fun persist() = with(state.value) { store.save(game, seconds, records, recentMatches) }
 }

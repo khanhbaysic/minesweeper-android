@@ -72,3 +72,27 @@ Bản debug được kiểm tra trên máy ảo MuMu Android 15 (API 35). Gradle
 - Lựa chọn Tiếng Việt và Tối cùng bàn cờ đang chơi được khôi phục sau khi tắt hẳn và mở lại ứng dụng.
 
 [Ảnh bàn Khó ở giao diện Tối trên màn hình dọc](redesigned-play-screen.png).
+
+## Kiểm tra màn hình bắt đầu và kết quả ngày 05/12/2026
+
+Đã chạy 23 unit test, tạo APK debug và chạy Android Lint với 0 lỗi, 9 cảnh báo. Kiểm tra giao diện trên MuMu Android 15 (API 35), với bàn cờ được chuẩn bị trước cho các tình huống thắng và thua.
+
+- Trên màn hình bắt đầu, mũi tên đổi độ khó theo thứ tự và bị khóa ở hai đầu. Quay về màn hình bắt đầu tạm dừng đồng hồ. Chơi tiếp giữ nguyên bàn, thu phóng và chế độ cắm cờ trong phiên hiện tại. Sau khi mở lại ứng dụng, vẫn có thể tiếp tục ván đã lưu.
+- Khi thắng, ván vừa hoàn thành nằm đầu danh sách năm ván cùng độ khó. Xoay ngang vẫn thấy nút **Close**. Bấm nút này hiện bộ chọn độ khó và nút bắt đầu ván mới ngay trên màn hình kết quả.
+- Khi thua, ô mìn phát nổ chuyển đỏ, mìn gần xuất hiện trước mìn xa, và cờ sai được đánh dấu. Khi thao tác mở nhanh làm nổ mìn ngoài vùng đang phóng to, bàn cờ đưa ô đó vào tầm nhìn. Đã kiểm tra nút quay về trong lúc hiệu ứng đang chạy và trường hợp tắt hiệu ứng hệ thống.
+- Đã kiểm tra giao diện tiếng Anh, tiếng Việt và chế độ tự đổi theo giao diện sáng hoặc tối của thiết bị.
+
+[Màn hình bắt đầu](round-start.png) · [Ván thắng](round-win.png) · [Ván thua](round-loss.png).
+
+## Kiểm tra biểu tượng và phản hồi thao tác ngày 07/12/2026
+
+Đã tạo APK debug, chạy 24 unit test thành công và chạy Android Lint với 0 lỗi, 5 cảnh báo. Kiểm tra giao diện trên MuMu Android 15 (API 35).
+
+- Nền đen của biểu tượng thích ứng phủ kín khung tròn và khung vuông bo góc. Màn hình bắt đầu dùng cùng hình mìn trắng có chấm đen.
+- Trên màn hình dọc 1080 × 1920, tâm nút **New game** nằm ở khoảng 84% chiều cao màn hình sau khi thua hoặc đóng kết quả thắng. Các nút vẫn dùng được ở chiều cao 1310 px và khi xoay ngang. Bàn đã kết thúc có thể phóng to. Bắt đầu ván mới đưa toàn bộ bàn vào khung nhìn.
+- Khi chạm trực tiếp vào mìn hoặc mở nhanh nhầm, hệ thống ghi nhận một xung rung ngắn. Xung không lặp lại khi xoay màn hình hoặc quay lại ứng dụng và không phát khi tắt rung khi chạm.
+- Ô nổ chuyển đỏ ngay. Mìn gần hiện trước mìn xa. Chạm nhanh vào ô có phản hồi thu nhẹ rồi trở về kích thước ban đầu. Nhấn giữ vẫn cắm cờ, còn thao tác kéo hoặc chụm không mở ô. Khi tắt hiệu ứng hệ thống, thao tác vẫn hoạt động và các biểu tượng mìn hiện ở kích thước cuối.
+
+Cần kiểm tra cảm giác rung và cách trình khởi chạy hiển thị biểu tượng trên điện thoại thật. [Biểu tượng đen trắng của bản kiểm tra](launcher-icon.png) · [Ván thua](round-loss.png) · [Ván thắng sau khi đóng kết quả](round-win-replay.png).
+
+Bản cập nhật sau đó khôi phục màu xanh và trắng cho biểu tượng trên trình khởi chạy và màn hình bắt đầu. Hình mìn trên trình khởi chạy nhỏ hơn khoảng 15%, với nền xanh phủ kín khung. Đã build, chạy unit test, kiểm tra lint và cài bản cập nhật qua ADB trên điện thoại.

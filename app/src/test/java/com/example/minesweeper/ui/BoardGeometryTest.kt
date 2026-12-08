@@ -30,6 +30,15 @@ class BoardGeometryTest {
         assertEquals(Offset(70f, -20f), offset)
     }
 
+    @Test
+    fun offscreenDetonationMovesIntoViewWithoutRescaling() {
+        val geometry = BoardGeometry(viewport = IntSize(320, 600), board = IntSize(320, 320))
+
+        val corner = geometry.offsetToShowCell(Offset.Zero, 3f, row = 15, column = 15, rows = 16, columns = 16)
+        assertOffset(Offset(-320f, -180f), corner)
+        assertOffset(corner, geometry.offsetToShowCell(corner, 3f, row = 15, column = 15, rows = 16, columns = 16))
+    }
+
     private fun assertOffset(expected: Offset, actual: Offset) {
         assertEquals(expected.x, actual.x, .001f)
         assertEquals(expected.y, actual.y, .001f)

@@ -38,7 +38,35 @@ class GameStore(context: Context) {
         )
     }
 
-    fun save(game: GameState, seconds: Int, records: Map<Difficulty, Record>) {
+    fun recentMatches(): Map<Difficulty, List<MatchResult>> {
+        val history = runCatching { JSONObject(preferences.getString("match_history", null) ?: return emptyMap()) }
+            .getOrNull() ?: return emptyMap()
+        return Difficulty.entries.associateWith { difficulty ->
+            val entries = history.optJSONArray(difficulty.name) ?: return@associateWith emptyList()
+            buildList {
+                for (index in 0 until entries.length()) {
+                    val row = entries.optJSONObject(index) ?: continue
+                    val outcome = when (row.optString("outcome")) {
+                        GameStatus.WON.name -> GameStatus.WON
+                        GameStatus.LOST.name -> GameStatus.LOST
+                        else -> continue
+                    }
+                    val seconds = row.optInt("seconds", -1)
+                    val completedAt = row.optLong("completed_at", -1)
+                    if (seconds < 0 || completedAt < 0) continue
+                    add(MatchResult(outcome, seconds, completedAt))
+                    if (size == RECENT_MATCH_LIMIT) break
+                }
+            }
+        }
+    }
+
+    fun save(
+        game: GameState,
+        seconds: Int,
+        records: Map<Difficulty, Record>,
+        recentMatches: Map<Difficulty, List<MatchResult>>
+    ) {
         val cells = JSONArray()
         game.cells.forEach { cell ->
             cells.put(JSONObject().put("mine", cell.mine).put("adjacent", cell.adjacent)
@@ -47,8 +75,18 @@ class GameStore(context: Context) {
         val json = JSONObject().put("difficulty", game.difficulty.name)
             .put("status", game.status.name).put("exploded", game.explodedIndex)
             .put("seconds", seconds).put("cells", cells)
+        val history = JSONObject()
+        recentMatches.forEach { (difficulty, results) ->
+            val entries = JSONArray()
+            results.forEach { match ->
+                entries.put(JSONObject().put("outcome", match.outcome.name)
+                    .put("seconds", match.seconds).put("completed_at", match.completedAtMillis))
+            }
+            history.put(difficulty.name, entries)
+        }
         preferences.edit().apply {
             putString("game", json.toString())
+            putString("match_history", history.toString())
             records.forEach { (difficulty, record) ->
                 putInt("${difficulty.name}_played", record.played)
                 putInt("${difficulty.name}_won", record.won)
