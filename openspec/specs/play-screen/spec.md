@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Describe how players operate and inspect the board on the Vietnamese Android screen.
+Describe how players operate and inspect the board in the Android game.
 
 ## Requirements
 
@@ -22,26 +22,38 @@ The screen SHALL support tap to reveal and long press to toggle a flag. Flag mod
 - **THEN** the gesture does not reveal a cell, toggle a flag, open neighbors, or start the timer on a ready board.
 
 ### Requirement: Board size and navigation
-The board SHALL start centered and fitted within the available width and height, with all rows and columns visible. Players SHALL be able to pinch to zoom, pan independently on each overflowing axis, and use Zoom in, Zoom out, and Fit board from the three-dot menu. The board SHALL stay clipped to its viewport while the controls stay fixed.
+The board SHALL start centered at 80% of its fitted size, with all rows and columns visible. Players SHALL be able to pan in any direction at every zoom level, including past all four board edges to reveal the surrounding space. Pan limits SHALL keep part of the board in reach. The board SHALL draw across the full window under the fixed controls. Players SHALL be able to pinch to zoom or use Zoom in, Zoom out, and Fit board from the three-dot menu.
 
 #### Scenario: Start a new round
 - **WHEN** a fresh round opens at any difficulty, including from a result screen or after confirmation from a zoomed round
 - **THEN** all cells are visible before the first reveal, with the board centered and no panning needed to see its edges.
+
+#### Scenario: Drag past a board edge
+- **WHEN** a player drags toward any edge from empty space or over cells, at either a fitted or enlarged zoom
+- **THEN** the board follows the drag far enough to expose space beyond that edge. The controls stay fixed, part of the board remains reachable, and the drag does not reveal or flag cells.
 
 #### Scenario: Enlarge an active board
 - **WHEN** the player pinches or uses Zoom in until the board exceeds both viewport dimensions
 - **THEN** the same board can be panned up, down, left, and right, including to the first and last rows and columns, while the header and controls remain reachable.
 
 #### Scenario: Restore the complete board
-- **WHEN** the player chooses Fit board from an enlarged and panned view
-- **THEN** the viewport recenters and shows every cell without changing the round.
+- **WHEN** the player chooses Fit board from a zoomed or panned view
+- **THEN** the board recenters at 80% of its fitted size without changing the round.
+
+#### Scenario: Keep a zoomed-out view
+- **WHEN** the player pinches inward within the regular zoom range or uses Zoom out from the menu
+- **THEN** the chosen scale stays in place down to 70% of the fitted size, including after the player releases a pinch.
+
+#### Scenario: Stretch past the resting zoom limit
+- **WHEN** the player pinches inward past 70% of the fitted size
+- **THEN** the board meets increasing resistance, stops at 60%, and returns to 70% when the player releases the pinch. Zoom keeps the point under the fingers anchored wherever the camera bounds allow.
 
 #### Scenario: Review an enlarged finished board
 - **WHEN** the player closes the win results or the loss reveal finishes and the player zooms or pans the finished board
 - **THEN** the viewport responds and the finished board remains available for inspection.
 
 ### Requirement: Round information and help
-The play screen SHALL display remaining mines and elapsed time as icons with numeric values. The three-dot menu SHALL provide help and statistics in the selected language. Statistics SHALL show current difficulty, round status, and safe-cell progress, plus attempts, wins, and best times for all difficulties.
+The translucent play header SHALL center the remaining mine count above the elapsed time between the Back arrow and three-dot menu. The reveal and flag selector SHALL float over the board at the bottom. The three-dot menu SHALL provide help and statistics in the selected language. Statistics SHALL show current difficulty, round status, and safe-cell progress, plus attempts, wins, and best times for all difficulties.
 
 #### Scenario: First visit
 - **WHEN** a new player views a fresh Easy game
@@ -104,7 +116,7 @@ The app SHALL open to a start screen with the Minesweeper app icon, a difficulty
 - **THEN** the start screen appears without requiring Close or waiting for the reveal to end.
 
 ### Requirement: Directional difficulty selector
-The start screen and result controls SHALL offer left and right arrows to step through Easy, Medium, and Hard in order. Difficulty labels and arrow descriptions SHALL use the selected language. A selection change SHALL slide the old and new labels horizontally in the direction of navigation. Disabled system animations SHALL make the label change immediate.
+The start screen and result controls SHALL offer left and right arrows to step through Easy, Medium, Hard, and Extreme in order. The play menu SHALL offer all four difficulties. Difficulty labels and arrow descriptions SHALL use the selected language. A selection change SHALL slide the old and new labels horizontally in the direction of navigation. Disabled system animations SHALL make the label change immediate.
 
 #### Scenario: Move to a harder difficulty
 - **WHEN** the player presses the right arrow on Easy
@@ -115,15 +127,19 @@ The start screen and result controls SHALL offer left and right arrows to step t
 - **THEN** Medium slides out to the right, Easy enters from the left, and the left arrow is disabled at Easy.
 
 #### Scenario: Reach the hardest difficulty
-- **WHEN** Hard is selected
+- **WHEN** Extreme is selected
 - **THEN** the right arrow is disabled and the available left arrow steps back to Medium.
 
 ### Requirement: Radial mine reveal on loss
-On a loss, the detonated mine SHALL be visible immediately on a red cell. Other mines SHALL become visible as an expanding circle in board coordinates reaches them, ordered by distance from the detonated mine. The board SHALL reject reveal and flag input as soon as the loss begins. With system animations disabled, the final board SHALL appear immediately.
+On a loss, the detonated mine SHALL appear immediately on a red cell. The other mine symbols SHALL appear outward at a steady speed scaled to the board, without a shockwave ring. The board SHALL lock reveal and flag input immediately. With system animations disabled, the final board SHALL appear immediately.
 
 #### Scenario: Reveal mines outward from the impact
 - **WHEN** a loss occurs with mines at different distances from the detonation
-- **THEN** the origin appears red first, closer mines appear before farther mines, and mines at the same distance appear together.
+- **THEN** the origin appears red first, and other mines appear in groups based on their distance from the origin.
+
+#### Scenario: Reach distant mines on a large board
+- **WHEN** a loss on Hard or Extreme leaves mines at different distances near the far edge
+- **THEN** the wave continues to reveal them in distance order through the farthest mine and reaches the farthest corner within 1.1 seconds at normal animation speed.
 
 #### Scenario: Detonate a mine via a numbered clue
 - **WHEN** opening neighbors from a clue detonates a mine
@@ -141,7 +157,7 @@ The start, play, and result screens SHALL use a vibrant cobalt accent adapted to
 - **THEN** the primary action and covered tiles use the blue accent, clue text is legible, and the red detonation is distinct from other cell states.
 
 ### Requirement: Single detonation haptic
-The round-ending mine SHALL trigger at most one brief haptic pulse when it detonates, subject to the device's available haptics and touch-feedback setting. The pulse SHALL be tied to the move that causes the loss, including when a numbered clue opens a mine.
+The round-ending mine SHALL request one strong 100 ms vibration at detonation, subject to the device's available haptics and touch-feedback setting. The pulse SHALL be tied to the move that causes the loss, including when a numbered clue opens a mine.
 
 #### Scenario: Open a mine directly or through a clue
 - **WHEN** a playable move opens a mine and ends the round on a device with touch feedback enabled
@@ -156,7 +172,7 @@ The round-ending mine SHALL trigger at most one brief haptic pulse when it deton
 - **THEN** the loss visuals proceed without vibration.
 
 ### Requirement: Mine appearance animation
-During a fresh loss, each mine symbol SHALL briefly grow and settle as it becomes visible. The detonated cell SHALL turn red immediately, and the symbols SHALL still appear outward in the existing distance order. The animation SHALL respect the system animation setting and leave the final mine symbols stationary.
+During a fresh loss, each mine symbol SHALL quickly grow from its center at the same speed as an opening safe cell. The detonated cell SHALL turn red immediately. The animation SHALL respect the system animation setting and leave the final mine symbols stationary.
 
 #### Scenario: Watch the mine reveal
 - **WHEN** a loss shows a detonated mine and other mines at different distances
@@ -182,18 +198,22 @@ Tapping a playable cell SHALL give it a brief press-and-release animation withou
 - **THEN** the normal cell action still takes effect immediately, with no press motion.
 
 ### Requirement: Safe-cell reveal animation
-Newly opened safe cells SHALL fade into their revealed appearance, including their clues. An opening that reveals multiple cells SHALL stagger the animation outward from the tapped cell. The animation SHALL honor Android's animation setting.
+Newly opened safe cells and their clues SHALL quickly grow from the center of each tile to their final size. Multi-cell reveals SHALL stagger outward from the tapped cell, with a slower wave on the first successful reveal of a round. The animation SHALL honor Android's animation setting.
 
-#### Scenario: Reveal cells on a first tap or matching chord
-- **WHEN** a player opens the first cell or opens neighbors by tapping a clue with a matching flag count
-- **THEN** the newly opened cells fade into view outward from the tapped cell, with all game actions and clues available immediately.
+#### Scenario: Reveal cells on the first tap
+- **WHEN** a player opens the first cell of a round
+- **THEN** its revealed face grows into place immediately and nearby safe cells follow in a slower outward wave.
+
+#### Scenario: Reveal cells with a matching chord
+- **WHEN** a player opens neighbors by tapping a clue with a matching flag count
+- **THEN** each newly opened cell grows into place as the faster wave reaches it, while gameplay actions remain available.
 
 ### Requirement: Detonation screen motion
 The first detonation that ends a round SHALL cause one brief lateral screen shake. A zoomed or panned board SHALL smoothly recenter and fit all cells during the mine reveal. With system animations disabled, the full board and available result controls SHALL appear immediately.
 
-#### Scenario: Lose while zoomed in
-- **WHEN** a direct tap or an incorrect chord detonates a mine on a zoomed board
-- **THEN** the view briefly shakes, then settles at a centered full-board fit before the next-round controls fade in.
+#### Scenario: Lose while zoomed or panned
+- **WHEN** a direct tap or an incorrect chord detonates a mine on a zoomed or panned board
+- **THEN** the view briefly shakes, then shows a centered full board before the next-round controls fade in. An enlarged board zooms out to the starting scale, while a smaller resting scale remains in use.
 
 ### Requirement: Screen fades
 The app SHALL fade between the start screen and board and when showing or dismissing the win history. The outgoing content SHALL stop accepting input when the transition begins. The fades SHALL honor Android's animation setting.

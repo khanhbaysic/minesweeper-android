@@ -29,8 +29,12 @@ The app SHALL save the board, elapsed whole seconds, and difficulty records toge
 - **THEN** it restores the difficulty, mine layout, clues, opened cells, flags, round status, and saved seconds. Flag mode starts off in the newly created view model.
 
 #### Scenario: No usable board snapshot
-- **WHEN** the stored board is absent, has unreadable JSON, or has the wrong number of cells for its difficulty
+- **WHEN** the stored board is absent, has unreadable JSON, or has a cell count that matches neither its current preset nor a supported earlier board size
 - **THEN** the app shows the start screen without Resume, selects Easy as the fallback, and loads any separately stored difficulty records and recent results.
+
+#### Scenario: Resume a square board from an earlier version
+- **WHEN** the player resumes a saved Easy, Medium, or Hard round that started on a square board
+- **THEN** the app restores the square board and its progress. A new round of the same difficulty uses the current rectangular preset.
 
 #### Scenario: Return after a finished round
 - **WHEN** the app relaunches with a saved win or loss

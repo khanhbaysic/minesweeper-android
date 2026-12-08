@@ -99,7 +99,7 @@ class GameStore(context: Context) {
         val json = JSONObject(preferences.getString("game", null) ?: return null)
         val difficulty = Difficulty.valueOf(json.getString("difficulty"))
         val array = json.getJSONArray("cells")
-        require(array.length() == difficulty.rows * difficulty.columns)
+        require(difficulty.acceptsCellCount(array.length()))
         val cells = List(array.length()) { i ->
             val cell = array.getJSONObject(i)
             Cell(cell.getBoolean("mine"), cell.getInt("adjacent"), cell.getBoolean("revealed"), cell.getBoolean("flagged"))

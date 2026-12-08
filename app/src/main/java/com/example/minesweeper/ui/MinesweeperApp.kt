@@ -18,15 +18,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -48,10 +54,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,16 +67,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.minesweeper.GameUiState
 import com.example.minesweeper.R
@@ -84,18 +97,21 @@ import com.example.minesweeper.ui.theme.MinesweeperTheme
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import java.util.Locale
 
 private enum class Panel { DIFFICULTY, APPEARANCE, LANGUAGE, HELP, STATISTICS }
 
 private val detonationShake = keyframes<Float> {
-    durationMillis = 260
-    -6f at 35
-    4.5f at 75
-    -3f at 115
-    2f at 155
-    -1f at 195
-    .5f at 228
+    durationMillis = 320
+    -13f at 32
+    11f at 71
+    -8f at 109
+    6f at 149
+    -4f at 189
+    2.5f at 229
+    -1f at 270
+    .5f at 294
 }
 
 @Composable
@@ -118,6 +134,9 @@ fun MinesweeperApp(
     var nextDifficulty by rememberSaveable(state.roundId) { mutableStateOf(game.difficulty) }
     val viewport = key(state.roundId) { rememberBoardViewport() }
     val shakeOffset = remember(state.roundId, state.boardOpen) { Animatable(0f) }
+    var headerHeight by remember { mutableIntStateOf(0) }
+    val headerBottom = if (headerHeight > 0) with(LocalDensity.current) { headerHeight.toDp() }
+        else 56.dp + WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
     fun requestGame(difficulty: Difficulty) {
         if (game.status == GameStatus.PLAYING) pendingDifficulty = difficulty else onNewGame(difficulty)
@@ -125,25 +144,22 @@ fun MinesweeperApp(
     val dismissPanel = { panel = null }
     val goHome = {
         viewport.stopAnimation()
+        viewport.releaseZoom()
         onHome()
     }
     BackHandler(state.boardOpen && panel == null && pendingDifficulty == null, onBack = goHome)
 
     MinesweeperTheme(state.themeMode) {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().graphicsLayer {
+        val colors = MaterialTheme.colorScheme
+        val headerBackground = if (state.boardOpen) colors.surfaceContainerHigh.copy(alpha = .88f)
+            else colors.background
+        Surface(color = colors.background) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
                 translationX = shakeOffset.value.dp.toPx()
             }) {
-                GameHeader(
-                    state = state,
-                    viewport = viewport.takeIf { state.boardOpen },
-                    onHome = goHome,
-                    onNewGame = { requestGame(game.difficulty) },
-                    openPanel = { panel = it }
-                )
                 AnimatedContent(
                     targetState = state.boardOpen,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     transitionSpec = { screenFade().using(null) },
                     label = "Game screen"
                 ) { boardOpen ->
@@ -152,15 +168,32 @@ fun MinesweeperApp(
                         RoundBoard(
                             state, viewport, onTap, onFlag, onSelectFlagMode,
                             nextDifficulty, { nextDifficulty = it }, { requestGame(nextDifficulty) },
-                            closedWin, { closedWin = true }, placement,
+                            closedWin, { closedWin = true }, headerBottom, placement,
                             shakeScreen = { shakeOffset.animateTo(0f, detonationShake) }
                         )
                     } else {
                         StartScreen(
                             homeDifficulty, { homeDifficulty = it }, { requestGame(homeDifficulty) },
                             onResume.takeIf { state.canResume }, placement
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                                .padding(top = headerBottom)
                         )
                     }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = it.height },
+                    color = headerBackground,
+                    contentColor = if (state.boardOpen) colors.onSurface else colors.onBackground,
+                    shadowElevation = if (state.boardOpen) 2.dp else 0.dp
+                ) {
+                    GameHeader(
+                        state = state,
+                        viewport = viewport.takeIf { state.boardOpen },
+                        onHome = goHome,
+                        onNewGame = { requestGame(game.difficulty) },
+                        openPanel = { panel = it },
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+                    )
                 }
             }
         }
@@ -248,17 +281,26 @@ private fun RoundBoard(
     onNewGame: () -> Unit,
     closedWin: Boolean,
     onCloseWin: () -> Unit,
+    headerBottom: Dp,
     modifier: Modifier,
     shakeScreen: suspend () -> Unit
 ) {
     val game = state.game
     val wave = remember(state.roundId, game.status, game.explodedIndex) {
         if (game.status == GameStatus.LOST && game.explodedIndex in game.cells.indices) {
-            MineWave(game.explodedIndex, game.difficulty.columns, game.difficulty.rows)
+            RevealWave.forLoss(game.explodedIndex, game.rows, game.difficulty.columns)
         } else null
     }
     var waveStarted by rememberSaveable(state.roundId) { mutableStateOf(false) }
-    val duration = MineWave.DURATION_MILLIS.toFloat()
+    val revealMillis = remember(wave) {
+        if (wave == null) 0 else {
+            val lastArrival = game.cells.foldIndexed(0f) { index, latest, cell ->
+                if (cell.mine) maxOf(latest, wave.arrivalMillis(index)) else latest
+            }
+            ceil(lastArrival).toInt() + RevealWave.POP_MILLIS
+        }
+    }
+    val duration = revealMillis.toFloat()
     val elapsed = remember(wave) { wave?.let { Animatable(if (waveStarted) duration else 0f) } }
     val lossComplete by remember(elapsed, viewport) {
         derivedStateOf { elapsed == null || (elapsed.value >= duration && !viewport.isFittingAfterLoss) }
@@ -267,23 +309,15 @@ private fun RoundBoard(
     LaunchedEffect(wave, elapsed) {
         if (wave != null && elapsed != null && !waveStarted) {
             waveStarted = true
-            viewport.showCell(wave.row, wave.column, game.difficulty.rows, game.difficulty.columns)
+            viewport.showCell(wave.row, wave.column, game.rows, game.difficulty.columns)
             coroutineScope {
                 launch { shakeScreen() }
-                launch(start = CoroutineStart.UNDISPATCHED) { viewport.fitAfterLoss(MineWave.DURATION_MILLIS) }
-                elapsed.animateTo(duration, tween(durationMillis = MineWave.DURATION_MILLIS, easing = LinearEasing))
+                launch(start = CoroutineStart.UNDISPATCHED) { viewport.fitAfterLoss() }
+                elapsed.animateTo(duration, tween(durationMillis = revealMillis, easing = LinearEasing))
             }
         }
     }
 
-    val boardContent = rememberUpdatedState<@Composable (Modifier) -> Unit> { placement ->
-        GameBoard(game, state.flagMode, viewport, onTap, onFlag,
-            placement.padding(horizontal = 12.dp), wave, elapsed?.asState(), lossComplete, state.revealOrigin)
-    }
-    val board = remember(state.roundId) {
-        // Keep the last cell's reveal running when the result layout moves the board.
-        movableContentOf { placement: Modifier -> boardContent.value(placement) }
-    }
     val showingWinHistory = game.status == GameStatus.WON && !closedWin
     val showReplay = game.finished && !showingWinHistory && lossComplete
     val replayAlpha = animateFloatAsState(
@@ -291,13 +325,41 @@ private fun RoundBoard(
         animationSpec = if (game.status == GameStatus.LOST) tween(400) else snap(),
         label = "Replay controls"
     )
+    var replayHeight by remember { mutableStateOf(104.dp) }
+    val density = LocalDensity.current
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    val leftMargin = insets.calculateLeftPadding(direction) + 12.dp
+    val rightMargin = insets.calculateRightPadding(direction) + 12.dp
+    val topMargin = headerBottom + 8.dp
+    val bottomMargin = insets.calculateBottomPadding() + 12.dp
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 520.dp && maxWidth > maxHeight * 1.2f
-        val historyHeight = if (wide) maxHeight else maxHeight * .56f
-        val actions: @Composable (Modifier) -> Unit = { placement ->
+        val availableWidth = (maxWidth - leftMargin - rightMargin).coerceAtLeast(0.dp)
+        val availableHeight = (maxHeight - topMargin - bottomMargin).coerceAtLeast(0.dp)
+        val actionWidth = (availableWidth * .34f).coerceAtMost(320.dp)
+        val replaySpace = (replayHeight + 12.dp).coerceAtMost(availableHeight * .6f)
+        val boardHeight = availableWidth * (game.rows.toFloat() / game.difficulty.columns)
+        val replayLift = if (wide) 0.dp else (availableHeight - replaySpace - boardHeight).coerceAtLeast(0.dp) / 2
+        // Fit within the unobstructed area but allow the scaled board to draw into the whole window.
+        val fitPadding = PaddingValues.Absolute(
+            left = leftMargin,
+            top = topMargin,
+            right = rightMargin + if (wide) actionWidth + 12.dp else 0.dp,
+            bottom = bottomMargin + if (wide) 0.dp else replaySpace + replayLift
+        )
+        key(state.roundId) {
+            GameBoard(
+                game, state.flagMode, viewport, onTap, onFlag, Modifier.matchParentSize(), fitPadding,
+                wave, elapsed?.asState(), lossComplete, state.cellReveal
+            )
+        }
+        Box(Modifier.matchParentSize().padding(top = topMargin, bottom = bottomMargin, start = leftMargin, end = rightMargin)) {
+            val actionsPlacement = if (wide) Modifier.align(Alignment.CenterEnd).width(actionWidth)
+                else Modifier.align(Alignment.BottomCenter).padding(bottom = replayLift)
             AnimatedContent(
                 targetState = showingWinHistory,
-                modifier = placement,
+                modifier = actionsPlacement,
                 transitionSpec = { screenFade().using(SizeTransform(clip = false) { _, _ -> tween(300) }) },
                 contentAlignment = Alignment.Center,
                 label = "Round results"
@@ -306,39 +368,24 @@ private fun RoundBoard(
                 if (winHistory) {
                     WinResults(
                         game.difficulty, state.recentMatches[game.difficulty].orEmpty(), state.language, onCloseWin,
-                        input.widthIn(max = 460.dp).heightIn(max = historyHeight).padding(vertical = 12.dp)
+                        input.widthIn(max = 460.dp).heightIn(max = if (wide) availableHeight else availableHeight * .56f)
                     )
                 } else {
-                    Box(input, contentAlignment = Alignment.Center) {
-                        val accessibility = if (showReplay) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                        NextRoundActions(
-                            nextDifficulty, onDifficultyChange, onNewGame,
-                            Modifier.graphicsLayer { alpha = replayAlpha.value }.then(accessibility),
-                            enabled = showReplay
-                        )
-                        if (!game.finished) ModeSwitch(state.flagMode, true, onSelectFlagMode)
-                    }
+                    val accessibility = if (showReplay) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                    NextRoundActions(
+                        nextDifficulty, onDifficultyChange, onNewGame,
+                        input.graphicsLayer { alpha = replayAlpha.value }.then(accessibility)
+                            .onSizeChanged { replayHeight = with(density) { it.height.toDp() } },
+                        enabled = showReplay
+                    )
                 }
             }
         }
-        if (wide) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                board(Modifier.weight(1f).fillMaxHeight())
-                Box(Modifier.weight(.72f).fillMaxHeight().padding(12.dp), contentAlignment = Alignment.Center) {
-                    actions(Modifier.widthIn(max = 360.dp).fillMaxWidth())
-                }
-            }
-        } else {
-            val fittedHeight = (maxWidth - 24.dp).coerceAtLeast(0.dp) *
-                (game.difficulty.rows.toFloat() / game.difficulty.columns)
-            Column(
-                Modifier.fillMaxSize().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
-            ) {
-                board(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = fittedHeight))
-                actions(Modifier.padding(horizontal = 12.dp))
-            }
+        if (!game.finished) {
+            ModeSwitch(
+                state.flagMode, true, onSelectFlagMode,
+                Modifier.align(Alignment.BottomCenter).padding(start = leftMargin, end = rightMargin, bottom = bottomMargin)
+            )
         }
     }
 }
@@ -349,61 +396,73 @@ private fun GameHeader(
     viewport: BoardViewport?,
     onHome: () -> Unit,
     onNewGame: () -> Unit,
-    openPanel: (Panel) -> Unit
+    openPanel: (Panel) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val lost = state.boardOpen && state.game.status == GameStatus.LOST
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (state.boardOpen) 4.dp else 16.dp, end = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp)) {
         if (state.boardOpen) {
             val label = stringResource(R.string.return_to_start)
-            IconButton(onClick = onHome, modifier = Modifier.semantics { contentDescription = label }) {
+            IconButton(
+                onClick = onHome,
+                modifier = Modifier.align(Alignment.CenterStart).semantics { contentDescription = label }
+            ) {
                 Icon(painterResource(R.drawable.symbol_back), null)
             }
-        }
-        Text(
-            text = stringResource(if (lost) R.string.result_lost else R.string.app_name),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (lost) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (state.boardOpen) {
             val remainingMines = state.game.remainingMines
             val time = formatTime(state.seconds)
-            Metric(remainingMines.toString(), pluralStringResource(R.plurals.mines_remaining, remainingMines, remainingMines)) {
-                MineIcon(MaterialTheme.colorScheme.primary, Modifier.size(18.dp))
+            val colors = MaterialTheme.colorScheme
+            val lossMessage = if (state.game.status == GameStatus.LOST) stringResource(R.string.result_lost) else null
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp, vertical = 4.dp).semantics {
+                    if (lossMessage != null) {
+                        stateDescription = lossMessage
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Metric(
+                    remainingMines.toString(),
+                    pluralStringResource(R.plurals.mines_remaining, remainingMines, remainingMines),
+                    MaterialTheme.typography.titleMedium.copy(color = if (lossMessage != null) colors.error else colors.onSurface)
+                ) {
+                    MineIcon(if (lossMessage != null) colors.error else colors.primary, Modifier.size(18.dp))
+                }
+                Metric(time, stringResource(R.string.elapsed_time, time),
+                    MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant))
             }
-            Metric(time, stringResource(R.string.elapsed_time, time)) {
-                Icon(
-                    painterResource(R.drawable.symbol_timer), null,
-                    modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        } else {
+            Text(
+                text = stringResource(R.string.app_name),
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 48.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        GameMenu(viewport, state.boardOpen && !state.game.finished, onNewGame, openPanel)
+        GameMenu(viewport, state.boardOpen && !state.game.finished, onNewGame, openPanel, Modifier.align(Alignment.CenterEnd))
     }
 }
 
 @Composable
-private fun Metric(value: String, description: String, icon: @Composable () -> Unit) {
+private fun Metric(value: String, description: String, style: TextStyle, icon: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        icon()
-        Text(value, style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
+        icon?.invoke()
+        Text(value, style = style, fontFamily = FontFamily.Monospace)
     }
 }
 
 @Composable
-private fun GameMenu(viewport: BoardViewport?, playing: Boolean, onNewGame: () -> Unit, openPanel: (Panel) -> Unit) {
+private fun GameMenu(
+    viewport: BoardViewport?, playing: Boolean, onNewGame: () -> Unit, openPanel: (Panel) -> Unit, modifier: Modifier
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(painterResource(R.drawable.symbol_more), stringResource(R.string.more_options))
         }
@@ -425,8 +484,8 @@ private fun GameMenu(viewport: BoardViewport?, playing: Boolean, onNewGame: () -
             if (viewport != null) {
                 val canAdjust = !viewport.isFittingAfterLoss
                 Action(R.string.zoom_in, canAdjust && viewport.canZoomIn) { viewport.zoomBy(1.5f) }
-                Action(R.string.zoom_out, canAdjust && viewport.isZoomed) { viewport.zoomBy(1f / 1.5f) }
-                Action(R.string.fit_board, canAdjust && viewport.isZoomed, viewport::fit)
+                Action(R.string.zoom_out, canAdjust && viewport.canZoomOut) { viewport.zoomBy(1f / 1.5f) }
+                Action(R.string.fit_board, canAdjust && viewport.canFitBoard, viewport::fit)
                 HorizontalDivider()
             }
             Action(R.string.appearance) { openPanel(Panel.APPEARANCE) }
@@ -444,7 +503,9 @@ private fun ModeSwitch(
     onSelectFlagMode: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(
+        modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, shadowElevation = 6.dp
+    ) {
         Row(
             Modifier.padding(4.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -453,22 +514,22 @@ private fun ModeSwitch(
                 selected = !flagMode,
                 enabled = enabled,
                 label = stringResource(R.string.reveal_mode),
-                icon = R.drawable.symbol_reveal,
                 onClick = { onSelectFlagMode(false) }
-            )
+            ) { color -> Icon(painterResource(R.drawable.symbol_reveal), null, tint = color) }
             ModeButton(
                 selected = flagMode,
                 enabled = enabled,
                 label = stringResource(R.string.flag_mode),
-                icon = R.drawable.symbol_flag,
                 onClick = { onSelectFlagMode(true) }
-            )
+            ) { color -> FlagIcon(color, Modifier.size(24.dp)) }
         }
     }
 }
 
 @Composable
-private fun ModeButton(selected: Boolean, enabled: Boolean, label: String, icon: Int, onClick: () -> Unit) {
+private fun ModeButton(
+    selected: Boolean, enabled: Boolean, label: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val background by animateColorAsState(
         if (selected) colors.primary else Color.Transparent, label = "Mode selection"
@@ -480,10 +541,7 @@ private fun ModeButton(selected: Boolean, enabled: Boolean, label: String, icon:
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painterResource(icon), null,
-            tint = if (enabled) foreground else foreground.copy(alpha = .55f)
-        )
+        icon(if (enabled) foreground else foreground.copy(alpha = .55f))
     }
 }
 
@@ -583,6 +641,7 @@ internal val Difficulty.label: Int
         Difficulty.EASY -> R.string.easy
         Difficulty.MEDIUM -> R.string.medium
         Difficulty.HARD -> R.string.hard
+        Difficulty.EXTREME -> R.string.extreme
     }
 
 internal val GameStatus.label: Int

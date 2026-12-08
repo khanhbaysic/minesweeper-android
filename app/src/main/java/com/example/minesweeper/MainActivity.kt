@@ -3,8 +3,14 @@ package com.example.minesweeper
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.media.AudioAttributes
+import android.os.Build
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -17,7 +23,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,7 +41,6 @@ class MainActivity : ComponentActivity() {
         applyAppearance(GameStore(this).themeMode().isDark(systemDark))
         setContent {
             val state = model.state.collectAsStateWithLifecycle().value
-            val view = LocalView.current
             val dark = state.themeMode.isDark(isSystemInDarkTheme())
             LaunchedEffect(dark) { applyAppearance(dark) }
             val configuration = LocalConfiguration.current
@@ -51,9 +55,7 @@ class MainActivity : ComponentActivity() {
                 MinesweeperApp(
                     state = state,
                     onTap = { index ->
-                        if (model.tap(index)) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        }
+                        if (model.tap(index)) vibrateDetonation()
                     },
                     onFlag = model::flag,
                     onSelectFlagMode = model::selectFlagMode,
@@ -64,6 +66,23 @@ class MainActivity : ComponentActivity() {
                     onResume = model::resumeRound
                 )
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrateDetonation() {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else getSystemService(Vibrator::class.java)
+        if (vibrator?.hasVibrator() != true) return
+
+        val amplitude = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
+        val pulse = VibrationEffect.createOneShot(100, amplitude)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(pulse, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+        } else if (Settings.System.getInt(contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) {
+            val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()
+            vibrator.vibrate(pulse, attributes)
         }
     }
 

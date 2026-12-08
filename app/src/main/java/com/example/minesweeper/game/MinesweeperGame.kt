@@ -3,7 +3,13 @@ package com.example.minesweeper.game
 import kotlin.random.Random
 
 enum class Difficulty(val rows: Int, val columns: Int, val mines: Int) {
-    EASY(9, 9, 10), MEDIUM(12, 12, 24), HARD(16, 16, 50)
+    EASY(12, 9, 10),
+    MEDIUM(16, 12, 24),
+    HARD(22, 16, 50),
+    EXTREME(30, 20, 120);
+
+    internal fun acceptsCellCount(count: Int): Boolean =
+        count == rows * columns || (this != EXTREME && count == columns * columns)
 }
 
 enum class GameStatus { READY, PLAYING, WON, LOST }
@@ -21,6 +27,7 @@ data class GameState(
     val status: GameStatus = GameStatus.READY,
     val explodedIndex: Int = -1
 ) {
+    val rows: Int get() = cells.size / difficulty.columns
     val flags: Int get() = cells.count { it.flagged }
     val remainingMines: Int get() = difficulty.mines - flags
     val revealedSafe: Int get() = cells.count { it.revealed && !it.mine }
@@ -32,15 +39,17 @@ data class GameState(
 class MinesweeperGame(private val random: Random = Random.Default) {
     fun newGame(difficulty: Difficulty) = GameState(difficulty)
 
-    fun neighbors(index: Int, difficulty: Difficulty): List<Int> {
-        val row = index / difficulty.columns
-        val column = index % difficulty.columns
+    fun neighbors(index: Int, state: GameState): List<Int> {
+        val columns = state.difficulty.columns
+        val rows = state.rows
+        val row = index / columns
+        val column = index % columns
         return buildList {
             for (dr in -1..1) for (dc in -1..1) {
                 val r = row + dr
                 val c = column + dc
-                if ((dr != 0 || dc != 0) && r in 0 until difficulty.rows && c in 0 until difficulty.columns) {
-                    add(r * difficulty.columns + c)
+                if ((dr != 0 || dc != 0) && r in 0 until rows && c in 0 until columns) {
+                    add(r * columns + c)
                 }
             }
         }
@@ -64,20 +73,20 @@ class MinesweeperGame(private val random: Random = Random.Default) {
 
     private fun plantMines(state: GameState, firstIndex: Int): GameState {
         // The first cell AND its eight neighbors are always safe.
-        val excluded = neighbors(firstIndex, state.difficulty).toSet() + firstIndex
+        val excluded = neighbors(firstIndex, state).toSet() + firstIndex
         val mines = state.cells.indices.filterNot { it in excluded }.shuffled(random)
             .take(state.difficulty.mines).toSet()
         return state.copy(
             status = GameStatus.PLAYING,
             cells = state.cells.mapIndexed { i, cell ->
-                cell.copy(mine = i in mines, adjacent = neighbors(i, state.difficulty).count { it in mines })
+                cell.copy(mine = i in mines, adjacent = neighbors(i, state).count { it in mines })
             }
         )
     }
 
     private fun chord(state: GameState, index: Int): GameState {
         val cell = state.cells[index]
-        val around = neighbors(index, state.difficulty)
+        val around = neighbors(index, state)
         if (cell.adjacent == 0 || around.count { state.cells[it].flagged } != cell.adjacent) return state
         return openCells(state, around.filterNot { state.cells[it].flagged || state.cells[it].revealed })
     }
@@ -98,7 +107,7 @@ class MinesweeperGame(private val random: Random = Random.Default) {
             val cell = cells[i]
             cells[i] = cell.copy(revealed = true)
             if (cell.mine) return state.copy(cells = cells, status = GameStatus.LOST, explodedIndex = i)
-            if (cell.adjacent == 0) neighbors(i, state.difficulty).forEach(::enqueue)
+            if (cell.adjacent == 0) neighbors(i, state).forEach(::enqueue)
         }
         val won = cells.count { it.revealed && !it.mine } == state.safeCount
         if (won) cells.indices.filter { cells[it].mine }.forEach { cells[it] = cells[it].copy(flagged = true) }

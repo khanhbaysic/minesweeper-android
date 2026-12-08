@@ -16,6 +16,7 @@
     <string name="easy">Dễ</string>
     <string name="medium">Vừa</string>
     <string name="hard">Khó</string>
+    <string name="extreme">Cực khó</string>
     <plurals name="difficulty_details">
         <item quantity="other">%1$d × %2$d · %3$d mìn</item>
     </plurals>
@@ -33,7 +34,7 @@
     <string name="help_clues">Mỗi số cho biết có bao nhiêu mìn trong tám ô xung quanh, kể cả ô chéo.</string>
     <string name="help_flags">Nhấn giữ để cắm hoặc bỏ cờ. Bạn cũng có thể chọn chế độ cắm cờ rồi chạm ô.</string>
     <string name="help_chord">Khi số cờ quanh ô số bằng số hiển thị, chạm lại ô số để mở các ô xung quanh còn lại. Cắm cờ sai vẫn có thể khiến bạn thua.</string>
-    <string name="help_zoom">Chụm hoặc tách hai ngón tay để đổi mức thu phóng, rồi kéo để di chuyển. Chọn Xem toàn bàn trong menu để xem lại toàn bộ.</string>
+    <string name="help_zoom">Chụm hoặc tách hai ngón tay để thu phóng. Kéo theo bất kỳ hướng nào, kể cả ra ngoài mép bàn cờ. Chọn Xem toàn bàn trong menu để đưa bàn cờ về giữa.</string>
     <string name="help_resume">Ván chơi được lưu tự động. Đồng hồ tạm dừng khi bạn về màn hình bắt đầu hoặc rời ứng dụng.</string>
     <string name="statistics">Thống kê</string>
     <string name="round_summary">%1$s · %2$s</string>

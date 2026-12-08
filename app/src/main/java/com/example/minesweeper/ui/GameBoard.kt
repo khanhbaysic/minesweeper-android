@@ -1,7 +1,6 @@
 package com.example.minesweeper.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -15,12 +14,12 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,16 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,9 +58,11 @@ import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.example.minesweeper.CellReveal
 import com.example.minesweeper.R
 import com.example.minesweeper.game.GameState
 import com.example.minesweeper.game.GameStatus
@@ -68,7 +70,6 @@ import com.example.minesweeper.ui.theme.LocalBoardColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.coroutines.coroutineContext
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -80,21 +81,34 @@ internal fun GameBoard(
     onTap: (Int) -> Unit,
     onFlag: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    wave: MineWave? = null,
+    fitPadding: PaddingValues = PaddingValues(0.dp),
+    wave: RevealWave? = null,
     waveElapsed: State<Float>? = null,
     lossComplete: Boolean = true,
-    revealOrigin: Int? = null
+    cellReveal: CellReveal? = null
 ) {
     val colors = LocalBoardColors.current
-    val waveInk = MaterialTheme.colorScheme.primary
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        val rows = game.difficulty.rows
+        val rows = game.rows
         val columns = game.difficulty.columns
+        val safeWave = remember(cellReveal, columns) {
+            cellReveal?.let { RevealWave.forSafeReveal(it.origin, columns, it.isFirst) }
+        }
         val viewportSize = IntSize(constraints.maxWidth, constraints.maxHeight)
-        val tilePixels = BoardGeometry.fitTilePixels(viewportSize, rows, columns)
+        val layoutDirection = LocalLayoutDirection.current
+        val density = LocalDensity.current
+        val fitArea = with(density) {
+            IntRect(
+                fitPadding.calculateLeftPadding(layoutDirection).roundToPx(),
+                fitPadding.calculateTopPadding().roundToPx(),
+                viewportSize.width - fitPadding.calculateRightPadding(layoutDirection).roundToPx(),
+                viewportSize.height - fitPadding.calculateBottomPadding().roundToPx()
+            )
+        }
+        val tilePixels = BoardGeometry.fitTilePixels(IntSize(fitArea.width, fitArea.height), rows, columns)
         if (tilePixels > 0) {
-            val geometry = BoardGeometry(viewportSize, IntSize(tilePixels * columns, tilePixels * rows))
-            val tileSize = with(LocalDensity.current) { tilePixels.toDp() }
+            val geometry = BoardGeometry(viewportSize, IntSize(tilePixels * columns, tilePixels * rows), fitArea)
+            val tileSize = with(density) { tilePixels.toDp() }
             SideEffect { viewport.updateGeometry(geometry) }
 
             val navigation = if (viewport.isFittingAfterLoss) Modifier else {
@@ -111,6 +125,7 @@ internal fun GameBoard(
                         val before = viewport.offset(geometry)
                         viewport.stopAnimation()
                         viewport.gesture(geometry, geometry.center, Offset(-x, -y), 1f)
+                        viewport.releaseZoom()
                         viewport.offset(geometry) != before
                     }
                 }
@@ -120,25 +135,11 @@ internal fun GameBoard(
                     Modifier.graphicsLayer {
                         scaleX = viewport.scale
                         scaleY = viewport.scale
-                        val offset = viewport.offset(geometry)
+                        val offset = geometry.centerOffset + viewport.offset(geometry)
                         translationX = offset.x
                         translationY = offset.y
                         clip = true
-                    }.background(colors.frame).drawWithContent {
-                        drawContent()
-                        if (wave != null && waveElapsed != null) {
-                            val current = wave.radiusAt(waveElapsed.value)
-                            if (current > 0f && current < wave.endRadius) {
-                                val tile = size.width / columns
-                                drawCircle(
-                                    color = waveInk.copy(alpha = .42f * (1f - current / wave.endRadius)),
-                                    radius = current * tile,
-                                    center = Offset((wave.column + .5f) * tile, (wave.row + .5f) * tile),
-                                    style = Stroke(width = tile * .08f)
-                                )
-                            }
-                        }
-                    }
+                    }.background(colors.frame)
                 ) {
                     repeat(rows) { row ->
                         Row {
@@ -154,7 +155,7 @@ internal fun GameBoard(
                                     crossed
                                 } else lostMine
                                 BoardCell(game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival,
-                                    revealOrigin, { onTap(index) }, { onFlag(index) })
+                                    safeWave, { onTap(index) }, { onFlag(index) })
                             }
                         }
                     }
@@ -175,7 +176,7 @@ private fun BoardCell(
     lossComplete: Boolean,
     waveElapsed: State<Float>?,
     mineArrival: Float?,
-    revealOrigin: Int?,
+    safeWave: RevealWave?,
     onTap: () -> Unit,
     onFlag: () -> Unit
 ) {
@@ -202,20 +203,18 @@ private fun BoardCell(
     }
     val columns = game.difficulty.columns
     val safeOpened = cell.revealed && !cell.mine
-    val revealDelay = if (safeOpened && revealOrigin != null) {
-        val rowsAway = index / columns - revealOrigin / columns
-        val columnsAway = index % columns - revealOrigin % columns
-        (hypot(rowsAway.toFloat(), columnsAway.toFloat()) * 22f).roundToInt().coerceAtMost(140)
-    } else 0
     val revealProgress = animateFloatAsState(
         targetValue = if (safeOpened) 1f else 0f,
-        animationSpec = if (safeOpened) tween(175, revealDelay, FastOutSlowInEasing) else snap(),
+        animationSpec = if (safeOpened) {
+            tween(RevealWave.POP_MILLIS, safeWave?.arrivalMillis(index)?.roundToInt() ?: 0, RevealWave.popEasing)
+        } else snap(),
         label = "Cell reveal"
     )
     val description = stringResource(R.string.cell_description, index / columns + 1, index % columns + 1, cellLabel)
     val flagAction = stringResource(R.string.cell_flag_action)
     val tapAction = if (flagMode && !cell.revealed) flagAction else stringResource(R.string.cell_reveal_action)
-    val corner = RoundedCornerShape((tileSize * .10f).coerceAtMost(3.dp))
+    val cornerSize = (tileSize * .10f).coerceAtMost(3.dp)
+    val corner = RoundedCornerShape(cornerSize)
     val cellFontSize = with(LocalDensity.current) { (tileSize * .56f).toSp() }
     val interactions = remember { MutableInteractionSource() }
     val pressScale = remember { Animatable(1f) }
@@ -252,9 +251,20 @@ private fun BoardCell(
                 scaleY = pressScale.value
             }
             .clip(corner)
-            .drawBehind {
-                val painted = if (safeOpened) lerp(colors.covered, background, revealProgress.value) else background
-                drawRect(painted)
+            .drawWithContent {
+                val progress = if (safeOpened) revealProgress.value else 1f
+                if (progress < 1f) {
+                    drawRect(colors.covered)
+                    if (progress > 0f) {
+                        scale(progress) {
+                            drawRoundRect(background, cornerRadius = CornerRadius(cornerSize.toPx()))
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                } else {
+                    drawRect(background)
+                    drawContent()
+                }
             }
             .then(
                 if (!cell.revealed && !cell.flagged && !showMine) Modifier.border(Dp.Hairline, colors.outline, corner)
@@ -266,17 +276,16 @@ private fun BoardCell(
             showMine -> MineIcon(
                 if (exploded) colors.explosionInk else colors.mineInk,
                 Modifier.fillMaxSize(.62f).graphicsLayer {
-                    val scale = if (waveElapsed != null && mineArrival != null)
-                        MineWave.iconScale(waveElapsed.value - mineArrival) else 1f
+                    val scale = if (waveElapsed != null && mineArrival != null) {
+                        val progress = RevealWave.popProgress(waveElapsed.value - mineArrival)
+                        if (exploded) .62f + .38f * progress else progress
+                    } else 1f
                     scaleX = scale
                     scaleY = scale
                 }
             )
             cell.flagged -> {
-                Icon(
-                    painterResource(R.drawable.symbol_flag), null, Modifier.fillMaxSize(.68f),
-                    tint = if (wrongFlag) colors.wrongFlagInk else colors.flagInk
-                )
+                FlagIcon(if (wrongFlag) colors.wrongFlagInk else colors.flagInk, Modifier.fillMaxSize(.68f))
                 if (wrongFlag) {
                     Canvas(Modifier.fillMaxSize(.76f)) {
                         drawLine(colors.wrongFlagInk, Offset(0f, size.height), Offset(size.width, 0f),
@@ -286,12 +295,7 @@ private fun BoardCell(
             }
             cell.revealed && cell.adjacent > 0 -> Text(
                 text = cell.adjacent.toString(),
-                modifier = Modifier.clearAndSetSemantics {}.graphicsLayer {
-                    alpha = revealProgress.value
-                    val scale = .88f + .12f * alpha
-                    scaleX = scale
-                    scaleY = scale
-                },
+                modifier = Modifier.clearAndSetSemantics {},
                 style = MaterialTheme.typography.titleSmall.copy(lineHeight = TextUnit.Unspecified),
                 fontSize = cellFontSize,
                 fontWeight = FontWeight.Bold,
@@ -299,6 +303,33 @@ private fun BoardCell(
                 maxLines = 1,
                 overflow = TextOverflow.Clip
             )
+        }
+    }
+}
+
+private val flagPath = Path().apply {
+    moveTo(14.4f, 6f)
+    lineTo(14f, 4f)
+    lineTo(5f, 4f)
+    lineTo(5f, 21f)
+    lineTo(7f, 21f)
+    lineTo(7f, 14f)
+    lineTo(12.6f, 14f)
+    lineTo(13f, 16f)
+    lineTo(20f, 16f)
+    lineTo(20f, 6f)
+    close()
+}
+
+@Composable
+internal fun FlagIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val scale = size.minDimension / 24f
+        withTransform({
+            translate((size.width - size.minDimension) / 2f, (size.height - size.minDimension) / 2f)
+            scale(scale, scale, pivot = Offset.Zero)
+        }) {
+            drawPath(flagPath, color)
         }
     }
 }

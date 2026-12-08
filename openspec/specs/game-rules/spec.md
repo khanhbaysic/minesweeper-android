@@ -7,17 +7,22 @@ Define how a Minesweeper board is generated, how moves affect cells, and how a r
 ## Requirements
 
 ### Requirement: Difficulty presets and first reveal
-A fresh board SHALL start covered and unflagged. The game SHALL place the preset's mines randomly in distinct cells on the first successful reveal, excluding that cell and all its neighbors.
+A fresh board SHALL start as a covered, unflagged rectangle taller than it is wide. The game SHALL place the preset's mines randomly in distinct cells on the first successful reveal, excluding that cell and all its neighbors.
 
 | Difficulty | Rows × columns | Mines |
 | --- | --- | --- |
-| Dễ | 9 × 9 | 10 |
-| Vừa | 12 × 12 | 24 |
-| Khó | 16 × 16 | 50 |
+| Easy (Dễ) | 12 × 9 | 10 |
+| Medium (Vừa) | 16 × 12 | 24 |
+| Hard (Khó) | 22 × 16 | 50 |
+| Extreme (Cực khó) | 30 × 20 | 120 |
 
 #### Scenario: First reveal at a corner
 - **WHEN** the player opens the top-left cell on a fresh Dễ board
 - **THEN** the board contains ten mines outside the top-left 2 × 2 area and the opened cell has zero neighboring mines.
+
+#### Scenario: Start an Extreme round
+- **WHEN** the player starts an Extreme game and opens the first cell
+- **THEN** the board has 30 rows, 20 columns, and exactly 120 mines outside that cell and its neighbors.
 
 ### Requirement: Flags protect covered cells
 The game SHALL allow flags only on covered cells, up to the preset's mine count. Removing a flag SHALL make that flag available again.

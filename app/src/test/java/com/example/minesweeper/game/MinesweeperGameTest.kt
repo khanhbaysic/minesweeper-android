@@ -7,11 +7,16 @@ import kotlin.random.Random
 class MinesweeperGameTest {
     private val engine = MinesweeperGame(Random(2026))
 
-    private fun planted(mines: Set<Int> = setOf(0) + (72..80)): GameState {
-        val difficulty = Difficulty.EASY
-        return GameState(difficulty, List(81) { index ->
-            Cell(mine = index in mines, adjacent = engine.neighbors(index, difficulty).count { it in mines })
-        }, GameStatus.PLAYING)
+    private fun planted(): GameState {
+        val board = engine.newGame(Difficulty.EASY)
+        val lastRow = board.cells.size - Difficulty.EASY.columns until board.cells.size
+        val mines = setOf(0) + lastRow
+        return board.copy(
+            cells = List(board.cells.size) { index ->
+                Cell(mine = index in mines, adjacent = engine.neighbors(index, board).count { it in mines })
+            },
+            status = GameStatus.PLAYING
+        )
     }
 
     @Test fun newBoardIsHiddenAndReady() {
@@ -31,9 +36,9 @@ class MinesweeperGameTest {
                 val first = (seed * 17) % (difficulty.rows * difficulty.columns)
                 val state = rules.reveal(rules.newGame(difficulty), first)
                 assertEquals(difficulty.mines, state.cells.count { it.mine })
-                (rules.neighbors(first, difficulty) + first).forEach { assertFalse(state.cells[it].mine) }
+                (rules.neighbors(first, state) + first).forEach { assertFalse(state.cells[it].mine) }
                 state.cells.forEachIndexed { index, cell ->
-                    assertEquals(rules.neighbors(index, difficulty).count { state.cells[it].mine }, cell.adjacent)
+                    assertEquals(rules.neighbors(index, state).count { state.cells[it].mine }, cell.adjacent)
                 }
                 assertTrue(state.cells[first].revealed)
                 assertFalse(state.finished)
@@ -42,10 +47,28 @@ class MinesweeperGameTest {
     }
 
     @Test fun cornersAndEdgesDoNotWrapRows() {
-        assertEquals(setOf(1, 9, 10), engine.neighbors(0, Difficulty.EASY).toSet())
-        assertEquals(setOf(7, 16, 17), engine.neighbors(8, Difficulty.EASY).toSet())
-        assertEquals(5, engine.neighbors(4, Difficulty.EASY).size)
-        assertEquals(8, engine.neighbors(40, Difficulty.EASY).size)
+        val board = engine.newGame(Difficulty.EASY)
+        assertEquals(setOf(1, 9, 10), engine.neighbors(0, board).toSet())
+        assertEquals(setOf(7, 16, 17), engine.neighbors(8, board).toSet())
+        assertEquals(setOf(97, 98, 106), engine.neighbors(107, board).toSet())
+        assertEquals(5, engine.neighbors(4, board).size)
+        assertEquals(8, engine.neighbors(40, board).size)
+    }
+
+    @Test fun restoredSquareBoardKeepsItsOriginalBottomEdge() {
+        val board = GameState(Difficulty.EASY, cells = List(81) { Cell(flagged = it == 80) })
+
+        assertTrue(board.difficulty.acceptsCellCount(board.cells.size))
+        assertFalse(board.difficulty.acceptsCellCount(90))
+        assertFalse(Difficulty.EXTREME.acceptsCellCount(400))
+        assertEquals(9, board.rows)
+        assertEquals(setOf(70, 71, 79), engine.neighbors(80, board).toSet())
+
+        val opened = engine.reveal(board, 79)
+        assertEquals(81, opened.cells.size)
+        assertEquals(10, opened.cells.count { it.mine })
+        assertTrue(opened.cells[80].flagged)
+        assertFalse(opened.cells[80].mine)
     }
 
     @Test fun flaggingBeforeFirstMoveDoesNotPlantMinesOrStartGame() {
@@ -72,7 +95,7 @@ class MinesweeperGameTest {
         assertTrue(state.revealedSafe > 1)
         assertTrue(state.cells.none { it.mine && it.revealed })
         state.cells.forEachIndexed { index, cell ->
-            if (cell.revealed && cell.adjacent == 0) engine.neighbors(index, state.difficulty).forEach {
+            if (cell.revealed && cell.adjacent == 0) engine.neighbors(index, state).forEach {
                 assertTrue(state.cells[it].revealed)
             }
         }
@@ -130,7 +153,7 @@ class MinesweeperGameTest {
     @Test fun invalidCoordinatesAndFlagsOnOpenCellsAreIgnored() {
         val original = planted()
         assertEquals(original, engine.reveal(original, -1))
-        assertEquals(original, engine.reveal(original, 81))
+        assertEquals(original, engine.reveal(original, original.cells.size))
         assertEquals(original, engine.toggleFlag(original, -1))
         val opened = engine.reveal(original, 1)
         assertEquals(opened, engine.toggleFlag(opened, 1))

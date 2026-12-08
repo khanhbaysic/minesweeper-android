@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+data class CellReveal(val origin: Int, val isFirst: Boolean)
+
 data class GameUiState(
     val game: GameState = GameState(),
     val seconds: Int = 0,
@@ -27,7 +29,7 @@ data class GameUiState(
     val roundId: Int = 0,
     val boardOpen: Boolean = false,
     val recentMatches: Map<Difficulty, List<MatchResult>> = emptyMap(),
-    val revealOrigin: Int? = null
+    val cellReveal: CellReveal? = null
 ) {
     val canResume: Boolean
         get() = game.status == GameStatus.PLAYING || (game.status == GameStatus.READY && game.flags > 0)
@@ -107,7 +109,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = state.value
         mutableState.value = current.copy(
             game = engine.newGame(difficulty), seconds = 0, flagMode = false,
-            roundId = current.roundId + 1, boardOpen = true, revealOrigin = null
+            roundId = current.roundId + 1, boardOpen = true, cellReveal = null
         )
         persist()
     }
@@ -130,7 +132,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val history = before.recentMatches.recordCompletion(before.game, game, before.seconds, System.currentTimeMillis())
         mutableState.value = before.copy(
             game = game, records = records, recentMatches = history,
-            revealOrigin = revealOrigin ?: before.revealOrigin
+            cellReveal = revealOrigin?.let { CellReveal(it, before.game.status == GameStatus.READY) }
+                ?: before.cellReveal
         )
         updateTicker()
         persist()

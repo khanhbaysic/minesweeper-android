@@ -18,6 +18,7 @@
     <string name="easy">Easy</string>
     <string name="medium">Medium</string>
     <string name="hard">Hard</string>
+    <string name="extreme">Extreme</string>
     <plurals name="difficulty_details">
         <item quantity="one">%1$d × %2$d · %3$d mine</item>
         <item quantity="other">%1$d × %2$d · %3$d mines</item>
@@ -38,7 +39,7 @@
     <string name="help_clues">Each number tells you how many mines are in the eight surrounding cells, including diagonals.</string>
     <string name="help_flags">Long-press a cell to place or remove a flag, or select Flag mode and tap.</string>
     <string name="help_chord">Tap an opened clue again when the flag count around it matches the number. This opens the other neighbors. A misplaced flag can still cause a loss.</string>
-    <string name="help_zoom">Pinch to zoom, then drag to move the board. Use Fit board in the menu to see the whole grid again.</string>
+    <string name="help_zoom">Pinch to zoom and drag in any direction, even past the board’s edges. Choose Fit board in the menu to center the whole grid.</string>
     <string name="help_resume">Your round saves automatically. The timer pauses on the start screen and when you leave the app.</string>
     <string name="statistics">Statistics</string>
     <string name="round_summary">%1$s · %2$s</string>
