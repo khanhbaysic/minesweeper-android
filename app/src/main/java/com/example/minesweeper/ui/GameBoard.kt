@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,14 +30,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -111,6 +112,11 @@ internal fun GameBoard(
         if (tilePixels > 0) {
             val geometry = BoardGeometry(viewportSize, IntSize(tilePixels * columns, tilePixels * rows), fitArea)
             val tileSize = with(density) { tilePixels.toDp() }
+            val clueStyle = MaterialTheme.typography.titleSmall.copy(
+                lineHeight = TextUnit.Unspecified,
+                fontSize = with(density) { (tileSize * .56f).toSp() },
+                fontWeight = FontWeight.Bold
+            )
             SideEffect { viewport.updateGeometry(geometry) }
             val openingWave = safeWave.takeIf { cellReveal?.isFirst == true && game.status == GameStatus.PLAYING }
             val visibleArea = openingFocusPadding?.let(::paddedArea)
@@ -164,7 +170,7 @@ internal fun GameBoard(
                                     crossed
                                 } else lostMine
                                 BoardCell(
-                                    game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival, safeWave,
+                                    game, index, flagMode, tileSize, clueStyle, visibleMine, lossComplete, waveElapsed, arrival, safeWave,
                                     onTap = {
                                         if (game.status == GameStatus.READY && !flagMode && !game.cells[index].flagged) {
                                             viewport.requestOpeningFocus()
@@ -220,6 +226,7 @@ private fun BoardCell(
     index: Int,
     flagMode: Boolean,
     tileSize: Dp,
+    clueStyle: TextStyle,
     visibleMine: Boolean,
     lossComplete: Boolean,
     waveElapsed: State<Float>?,
@@ -262,8 +269,7 @@ private fun BoardCell(
     val flagAction = stringResource(R.string.cell_flag_action)
     val tapAction = if (flagMode && !cell.revealed) flagAction else stringResource(R.string.cell_reveal_action)
     val cornerSize = (tileSize * .10f).coerceAtMost(3.dp)
-    val corner = RoundedCornerShape(cornerSize)
-    val cellFontSize = with(LocalDensity.current) { (tileSize * .56f).toSp() }
+    val coveredOutline = !cell.revealed && !cell.flagged && !showMine
     val interactions = remember { MutableInteractionSource() }
     val pressScale = remember { Animatable(1f) }
     LaunchedEffect(interactions, game.finished) {
@@ -294,30 +300,35 @@ private fun BoardCell(
                 onLongClick = onFlag, onClick = onTap
             )
             .padding((tileSize * .035f).coerceAtMost(1.dp))
-            .graphicsLayer {
-                scaleX = pressScale.value
-                scaleY = pressScale.value
-            }
-            .clip(corner)
-            .drawWithContent {
-                val progress = if (safeOpened) revealProgress.value else 1f
-                if (progress < 1f) {
-                    drawRect(colors.covered)
-                    if (progress > 0f) {
-                        scale(progress) {
-                            drawRoundRect(background, cornerRadius = CornerRadius(cornerSize.toPx()))
-                            this@drawWithContent.drawContent()
+            .drawWithCache {
+                val radius = cornerSize.toPx().coerceAtMost(size.minDimension / 2f)
+                val corner = CornerRadius(radius)
+                val outlineSize = Size((size.width - 1f).coerceAtLeast(0f), (size.height - 1f).coerceAtLeast(0f))
+                val outlineCorner = CornerRadius((radius - .5f).coerceAtLeast(0f))
+                val outlineStroke = Stroke(width = 1f)
+                fun ContentDrawScope.drawTile() {
+                    val progress = if (safeOpened) revealProgress.value else 1f
+                    if (progress < 1f) {
+                        drawRoundRect(colors.covered, cornerRadius = corner)
+                        if (progress > 0f) {
+                            scale(progress) {
+                                drawRoundRect(background, cornerRadius = corner)
+                                this@drawTile.drawContent()
+                            }
                         }
+                    } else {
+                        drawRoundRect(background, cornerRadius = corner)
+                        drawContent()
                     }
-                } else {
-                    drawRect(background)
-                    drawContent()
+                    if (coveredOutline) {
+                        drawRoundRect(colors.outline, Offset(.5f, .5f), outlineSize, outlineCorner, style = outlineStroke)
+                    }
                 }
-            }
-            .then(
-                if (!cell.revealed && !cell.flagged && !showMine) Modifier.border(Dp.Hairline, colors.outline, corner)
-                else Modifier
-            ),
+                onDrawWithContent {
+                    val pressed = pressScale.value
+                    if (pressed == 1f) drawTile() else scale(pressed) { this@onDrawWithContent.drawTile() }
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         when {
@@ -344,9 +355,7 @@ private fun BoardCell(
             cell.revealed && cell.adjacent > 0 -> Text(
                 text = cell.adjacent.toString(),
                 modifier = Modifier.clearAndSetSemantics {},
-                style = MaterialTheme.typography.titleSmall.copy(lineHeight = TextUnit.Unspecified),
-                fontSize = cellFontSize,
-                fontWeight = FontWeight.Bold,
+                style = clueStyle,
                 color = colors.clues[cell.adjacent],
                 maxLines = 1,
                 overflow = TextOverflow.Clip
