@@ -29,8 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.minesweeper.ui.MinesweeperApp
 import com.example.minesweeper.data.GameStore
 import com.example.minesweeper.ui.theme.themeBackground
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -41,12 +39,8 @@ class MainActivity : ComponentActivity() {
         val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES
         applyAppearance(GameStore(this).themeMode().isDark(systemDark))
-        val initialState = model.state.value
-        val boardUpdates = model.state.map { it.copy(seconds = 0) }.distinctUntilChanged()
-        val clockUpdates = model.state.map { it.seconds }.distinctUntilChanged()
         setContent {
-            val state = boardUpdates.collectAsStateWithLifecycle(initialState.copy(seconds = 0)).value
-            val elapsedSeconds = clockUpdates.collectAsStateWithLifecycle(initialState.seconds)
+            val state = model.state.collectAsStateWithLifecycle().value
             val dark = state.themeMode.isDark(isSystemInDarkTheme())
             LaunchedEffect(dark) { applyAppearance(dark) }
             val configuration = LocalConfiguration.current
@@ -60,7 +54,6 @@ class MainActivity : ComponentActivity() {
             ) {
                 MinesweeperApp(
                     state = state,
-                    elapsedSeconds = elapsedSeconds,
                     onTap = { index ->
                         if (model.tap(index)) vibrateDetonation()
                     },
