@@ -20,4 +20,4 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Verify the final build and repeatable board interactions. Compare real-device frame timings if the phone is available and record any measurement limits.
+- [x] 6.1 Verify the final build and repeatable board interactions. Compare real-device frame timings if the phone is available and record any measurement limits.
