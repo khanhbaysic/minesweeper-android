@@ -16,7 +16,7 @@
 
 ## 5. Game engine
 
-- [ ] 5.1 Reduce neighbor and flood-fill allocations while preserving seeded placement, traversal order, and existing game rules.
+- [x] 5.1 Reduce neighbor and flood-fill allocations while preserving seeded placement, traversal order, and existing game rules.
 
 ## 6. Verification
 

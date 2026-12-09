@@ -39,18 +39,16 @@ data class GameState(
 class MinesweeperGame(private val random: Random = Random.Default) {
     fun newGame(difficulty: Difficulty) = GameState(difficulty)
 
-    fun neighbors(index: Int, state: GameState): List<Int> {
-        val columns = state.difficulty.columns
-        val rows = state.rows
+    fun neighbors(index: Int, state: GameState): List<Int> = buildList(8) {
+        forEachNeighbor(index, state.rows, state.difficulty.columns) { add(it) }
+    }
+
+    private inline fun forEachNeighbor(index: Int, rows: Int, columns: Int, visit: (Int) -> Unit) {
         val row = index / columns
         val column = index % columns
-        return buildList {
-            for (dr in -1..1) for (dc in -1..1) {
-                val r = row + dr
-                val c = column + dc
-                if ((dr != 0 || dc != 0) && r in 0 until rows && c in 0 until columns) {
-                    add(r * columns + c)
-                }
+        for (r in maxOf(0, row - 1)..minOf(rows - 1, row + 1)) {
+            for (c in maxOf(0, column - 1)..minOf(columns - 1, column + 1)) {
+                if (r != row || c != column) visit(r * columns + c)
             }
         }
     }
@@ -73,13 +71,33 @@ class MinesweeperGame(private val random: Random = Random.Default) {
 
     private fun plantMines(state: GameState, firstIndex: Int): GameState {
         // The first cell AND its eight neighbors are always safe.
-        val excluded = neighbors(firstIndex, state).toSet() + firstIndex
-        val mines = state.cells.indices.filterNot { it in excluded }.shuffled(random)
-            .take(state.difficulty.mines).toSet()
+        val rows = state.rows
+        val columns = state.difficulty.columns
+        val excluded = BooleanArray(state.cells.size)
+        excluded[firstIndex] = true
+        forEachNeighbor(firstIndex, rows, columns) { excluded[it] = true }
+        val candidates = IntArray(state.cells.size)
+        var candidateCount = 0
+        for (index in state.cells.indices) {
+            if (!excluded[index]) candidates[candidateCount++] = index
+        }
+        for (index in candidateCount - 1 downTo 1) {
+            val other = random.nextInt(index + 1)
+            val cell = candidates[other]
+            candidates[other] = candidates[index]
+            candidates[index] = cell
+        }
+        val mines = BooleanArray(state.cells.size)
+        val clues = IntArray(state.cells.size)
+        repeat(state.difficulty.mines) { index ->
+            val mine = candidates[index]
+            mines[mine] = true
+            forEachNeighbor(mine, rows, columns) { clues[it]++ }
+        }
         return state.copy(
             status = GameStatus.PLAYING,
             cells = state.cells.mapIndexed { i, cell ->
-                cell.copy(mine = i in mines, adjacent = neighbors(i, state).count { it in mines })
+                cell.copy(mine = mines[i], adjacent = clues[i])
             }
         )
     }
@@ -92,25 +110,33 @@ class MinesweeperGame(private val random: Random = Random.Default) {
     }
 
     private fun openCells(state: GameState, indices: List<Int>): GameState {
+        val rows = state.rows
+        val columns = state.difficulty.columns
         val cells = state.cells.toMutableList()
-        val queue = ArrayDeque<Int>()
+        val queue = IntArray(cells.size)
+        var head = 0
+        var tail = 0
         val queued = BooleanArray(cells.size)
         fun enqueue(i: Int) {
             if (!queued[i] && !cells[i].revealed && !cells[i].flagged) {
                 queued[i] = true
-                queue.addLast(i)
+                queue[tail++] = i
             }
         }
         indices.forEach(::enqueue)
-        while (queue.isNotEmpty()) {
-            val i = queue.removeFirst()
+        while (head < tail) {
+            val i = queue[head++]
             val cell = cells[i]
             cells[i] = cell.copy(revealed = true)
             if (cell.mine) return state.copy(cells = cells, status = GameStatus.LOST, explodedIndex = i)
-            if (cell.adjacent == 0) neighbors(i, state).forEach(::enqueue)
+            if (cell.adjacent == 0) forEachNeighbor(i, rows, columns, ::enqueue)
         }
         val won = cells.count { it.revealed && !it.mine } == state.safeCount
-        if (won) cells.indices.filter { cells[it].mine }.forEach { cells[it] = cells[it].copy(flagged = true) }
+        if (won) {
+            for (i in cells.indices) {
+                if (cells[i].mine) cells[i] = cells[i].copy(flagged = true)
+            }
+        }
         return state.copy(cells = cells, status = if (won) GameStatus.WON else GameStatus.PLAYING)
     }
 }

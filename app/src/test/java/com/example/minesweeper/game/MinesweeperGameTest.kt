@@ -55,6 +55,20 @@ class MinesweeperGameTest {
         assertEquals(8, engine.neighbors(40, board).size)
     }
 
+    @Test fun primitiveMinePlacementKeepsTheSeededShuffleOrder() {
+        for (difficulty in Difficulty.entries) {
+            val seed = 194
+            val rules = MinesweeperGame(Random(seed))
+            val board = rules.newGame(difficulty)
+            val first = board.cells.lastIndex - 1
+            val excluded = rules.neighbors(first, board).toSet() + first
+            val expected = board.cells.indices.filterNot { it in excluded }
+                .shuffled(Random(seed)).take(difficulty.mines).toSet()
+            val revealed = rules.reveal(board, first)
+            assertEquals(expected, revealed.cells.indices.filter { revealed.cells[it].mine }.toSet())
+        }
+    }
+
     @Test fun restoredSquareBoardKeepsItsOriginalBottomEdge() {
         val board = GameState(Difficulty.EASY, cells = List(81) { Cell(flagged = it == 80) })
 
