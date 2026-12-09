@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.example.minesweeper.CellReveal
 import com.example.minesweeper.R
+import com.example.minesweeper.game.Cell
 import com.example.minesweeper.game.GameState
 import com.example.minesweeper.game.GameStatus
 import com.example.minesweeper.ui.theme.LocalBoardColors
@@ -160,7 +161,9 @@ internal fun GameBoard(
                         Row {
                             repeat(columns) { column ->
                                 val index = row * columns + column
-                                val lostMine = game.cells[index].mine && game.status == GameStatus.LOST
+                                val cell = game.cells[index]
+                                val lost = game.status == GameStatus.LOST
+                                val lostMine = cell.mine && lost
                                 val arrival = if (lostMine) remember(wave, index) { wave?.arrivalMillis(index) }
                                     else null
                                 val visibleMine = if (lostMine && arrival != null && waveElapsed != null) {
@@ -169,12 +172,19 @@ internal fun GameBoard(
                                     }
                                     crossed
                                 } else lostMine
+                                val canFocusOpening = game.status == GameStatus.READY && !flagMode && !cell.flagged
+                                val revealDelay = remember(cell.revealed) {
+                                    if (cell.revealed && !cell.mine) safeWave?.arrivalMillis(index)?.roundToInt() ?: 0
+                                    else 0
+                                }
                                 BoardCell(
-                                    game, index, flagMode, tileSize, clueStyle, visibleMine, lossComplete, waveElapsed, arrival, safeWave,
+                                    cell, row, column, flagMode, tileSize, clueStyle, game.finished,
+                                    exploded = index == game.explodedIndex,
+                                    showMine = visibleMine || (cell.mine && cell.revealed),
+                                    wrongFlag = lost && lossComplete && cell.flagged && !cell.mine,
+                                    waveElapsed = waveElapsed, mineArrival = arrival, revealDelay = revealDelay,
                                     onTap = {
-                                        if (game.status == GameStatus.READY && !flagMode && !game.cells[index].flagged) {
-                                            viewport.requestOpeningFocus()
-                                        }
+                                        if (canFocusOpening) viewport.requestOpeningFocus()
                                         onTap(index)
                                     },
                                     onFlag = { onFlag(index) }
@@ -222,24 +232,23 @@ private fun BoardViewport.frameOpening(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardCell(
-    game: GameState,
-    index: Int,
+    cell: Cell,
+    row: Int,
+    column: Int,
     flagMode: Boolean,
     tileSize: Dp,
     clueStyle: TextStyle,
-    visibleMine: Boolean,
-    lossComplete: Boolean,
+    finished: Boolean,
+    exploded: Boolean,
+    showMine: Boolean,
+    wrongFlag: Boolean,
     waveElapsed: State<Float>?,
     mineArrival: Float?,
-    safeWave: RevealWave?,
+    revealDelay: Int,
     onTap: () -> Unit,
     onFlag: () -> Unit
 ) {
-    val cell = game.cells[index]
     val colors = LocalBoardColors.current
-    val exploded = index == game.explodedIndex
-    val showMine = visibleMine || (cell.mine && cell.revealed)
-    val wrongFlag = game.status == GameStatus.LOST && lossComplete && cell.flagged && !cell.mine
     val background = when {
         exploded -> colors.explosion
         wrongFlag -> colors.wrongFlag
@@ -256,25 +265,24 @@ private fun BoardCell(
         cell.adjacent == 0 -> stringResource(R.string.cell_blank)
         else -> pluralStringResource(R.plurals.cell_clue, cell.adjacent, cell.adjacent)
     }
-    val columns = game.difficulty.columns
     val safeOpened = cell.revealed && !cell.mine
     val revealProgress = animateFloatAsState(
         targetValue = if (safeOpened) 1f else 0f,
         animationSpec = if (safeOpened) {
-            tween(RevealWave.POP_MILLIS, safeWave?.arrivalMillis(index)?.roundToInt() ?: 0, RevealWave.popEasing)
+            tween(RevealWave.POP_MILLIS, revealDelay, RevealWave.popEasing)
         } else snap(),
         label = "Cell reveal"
     )
-    val description = stringResource(R.string.cell_description, index / columns + 1, index % columns + 1, cellLabel)
+    val description = stringResource(R.string.cell_description, row + 1, column + 1, cellLabel)
     val flagAction = stringResource(R.string.cell_flag_action)
     val tapAction = if (flagMode && !cell.revealed) flagAction else stringResource(R.string.cell_reveal_action)
     val cornerSize = (tileSize * .10f).coerceAtMost(3.dp)
     val coveredOutline = !cell.revealed && !cell.flagged && !showMine
     val interactions = remember { MutableInteractionSource() }
     val pressScale = remember { Animatable(1f) }
-    LaunchedEffect(interactions, game.finished) {
+    LaunchedEffect(interactions, finished) {
         pressScale.snapTo(1f)
-        if (!game.finished) {
+        if (!finished) {
             interactions.interactions.collectLatest { touch ->
                 if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
                     pressScale.snapTo(1f)
@@ -295,7 +303,7 @@ private fun BoardCell(
             .semantics { contentDescription = description }
             .combinedClickable(
                 interactionSource = interactions,
-                enabled = !game.finished, role = Role.Button,
+                enabled = !finished, role = Role.Button,
                 onClickLabel = tapAction, onLongClickLabel = flagAction,
                 onLongClick = onFlag, onClick = onTap
             )

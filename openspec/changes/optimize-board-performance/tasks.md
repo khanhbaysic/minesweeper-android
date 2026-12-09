@@ -4,7 +4,7 @@
 
 ## 2. Recomposition
 
-- [ ] 2.1 Pass individual cell data into tiles and scope clock updates to the components that display time.
+- [x] 2.1 Pass individual cell data into tiles and scope clock updates to the components that display time.
 
 ## 3. Reveal animation
 

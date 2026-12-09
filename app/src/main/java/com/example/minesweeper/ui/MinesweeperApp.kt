@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -117,6 +118,7 @@ private val detonationShake = keyframes<Float> {
 @Composable
 fun MinesweeperApp(
     state: GameUiState,
+    elapsedSeconds: State<Int>,
     onTap: (Int) -> Unit,
     onFlag: (Int) -> Unit,
     onSelectFlagMode: (Boolean) -> Unit,
@@ -188,6 +190,7 @@ fun MinesweeperApp(
                 ) {
                     GameHeader(
                         state = state,
+                        elapsedSeconds = elapsedSeconds,
                         viewport = viewport.takeIf { state.boardOpen },
                         onHome = goHome,
                         onNewGame = { requestGame(game.difficulty) },
@@ -399,6 +402,7 @@ private fun RoundBoard(
 @Composable
 private fun GameHeader(
     state: GameUiState,
+    elapsedSeconds: State<Int>,
     viewport: BoardViewport?,
     onHome: () -> Unit,
     onNewGame: () -> Unit,
@@ -415,7 +419,6 @@ private fun GameHeader(
                 Icon(painterResource(R.drawable.symbol_back), null)
             }
             val remainingMines = state.game.remainingMines
-            val time = formatTime(state.seconds)
             val colors = MaterialTheme.colorScheme
             val lossMessage = if (state.game.status == GameStatus.LOST) stringResource(R.string.result_lost) else null
             Column(
@@ -435,8 +438,7 @@ private fun GameHeader(
                 ) {
                     MineIcon(if (lossMessage != null) colors.error else colors.primary, Modifier.size(18.dp))
                 }
-                Metric(time, stringResource(R.string.elapsed_time, time),
-                    MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant))
+                ElapsedMetric(elapsedSeconds)
             }
         } else {
             Text(
@@ -449,6 +451,13 @@ private fun GameHeader(
         }
         GameMenu(viewport, state.boardOpen && !state.game.finished, onNewGame, openPanel, Modifier.align(Alignment.CenterEnd))
     }
+}
+
+@Composable
+private fun ElapsedMetric(seconds: State<Int>) {
+    val time = formatTime(seconds.value)
+    val style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Metric(time, stringResource(R.string.elapsed_time, time), style)
 }
 
 @Composable
