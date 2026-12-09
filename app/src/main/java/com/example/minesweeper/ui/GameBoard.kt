@@ -1,8 +1,6 @@
 package com.example.minesweeper.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,6 +25,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -91,12 +90,15 @@ internal fun GameBoard(
     openingFocusPadding: PaddingValues? = null
 ) {
     val colors = LocalBoardColors.current
+    val scope = rememberCoroutineScope()
+    val revealMotion = remember { SafeRevealMotion(game.cells, scope) }
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         val rows = game.rows
         val columns = game.difficulty.columns
         val safeWave = remember(cellReveal, columns) {
             cellReveal?.let { RevealWave.forSafeReveal(it.origin, columns, it.isFirst) }
         }
+        SideEffect { revealMotion.update(game.cells, safeWave) }
         val viewportSize = IntSize(constraints.maxWidth, constraints.maxHeight)
         val layoutDirection = LocalLayoutDirection.current
         val density = LocalDensity.current
@@ -173,16 +175,13 @@ internal fun GameBoard(
                                     crossed
                                 } else lostMine
                                 val canFocusOpening = game.status == GameStatus.READY && !flagMode && !cell.flagged
-                                val revealDelay = remember(cell.revealed) {
-                                    if (cell.revealed && !cell.mine) safeWave?.arrivalMillis(index)?.roundToInt() ?: 0
-                                    else 0
-                                }
                                 BoardCell(
                                     cell, row, column, flagMode, tileSize, clueStyle, game.finished,
                                     exploded = index == game.explodedIndex,
                                     showMine = visibleMine || (cell.mine && cell.revealed),
                                     wrongFlag = lost && lossComplete && cell.flagged && !cell.mine,
-                                    waveElapsed = waveElapsed, mineArrival = arrival, revealDelay = revealDelay,
+                                    waveElapsed = waveElapsed, mineArrival = arrival,
+                                    revealProgress = { revealMotion.progress(index) },
                                     onTap = {
                                         if (canFocusOpening) viewport.requestOpeningFocus()
                                         onTap(index)
@@ -244,7 +243,7 @@ private fun BoardCell(
     wrongFlag: Boolean,
     waveElapsed: State<Float>?,
     mineArrival: Float?,
-    revealDelay: Int,
+    revealProgress: () -> Float,
     onTap: () -> Unit,
     onFlag: () -> Unit
 ) {
@@ -266,13 +265,6 @@ private fun BoardCell(
         else -> pluralStringResource(R.plurals.cell_clue, cell.adjacent, cell.adjacent)
     }
     val safeOpened = cell.revealed && !cell.mine
-    val revealProgress = animateFloatAsState(
-        targetValue = if (safeOpened) 1f else 0f,
-        animationSpec = if (safeOpened) {
-            tween(RevealWave.POP_MILLIS, revealDelay, RevealWave.popEasing)
-        } else snap(),
-        label = "Cell reveal"
-    )
     val description = stringResource(R.string.cell_description, row + 1, column + 1, cellLabel)
     val flagAction = stringResource(R.string.cell_flag_action)
     val tapAction = if (flagMode && !cell.revealed) flagAction else stringResource(R.string.cell_reveal_action)
@@ -315,7 +307,7 @@ private fun BoardCell(
                 val outlineCorner = CornerRadius((radius - .5f).coerceAtLeast(0f))
                 val outlineStroke = Stroke(width = 1f)
                 fun ContentDrawScope.drawTile() {
-                    val progress = if (safeOpened) revealProgress.value else 1f
+                    val progress = if (safeOpened) revealProgress() else 1f
                     if (progress < 1f) {
                         drawRoundRect(colors.covered, cornerRadius = corner)
                         if (progress > 0f) {
@@ -342,13 +334,12 @@ private fun BoardCell(
         when {
             showMine -> MineIcon(
                 if (exploded) colors.explosionInk else colors.mineInk,
-                Modifier.fillMaxSize(.62f).graphicsLayer {
-                    val scale = if (waveElapsed != null && mineArrival != null) {
+                Modifier.fillMaxSize(.62f),
+                scale = {
+                    if (waveElapsed != null && mineArrival != null) {
                         val progress = RevealWave.popProgress(waveElapsed.value - mineArrival)
                         if (exploded) .62f + .38f * progress else progress
                     } else 1f
-                    scaleX = scale
-                    scaleY = scale
                 }
             )
             cell.flagged -> {
@@ -399,14 +390,18 @@ internal fun FlagIcon(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+private val mineDirections = List(8) { index ->
+    val angle = index * Math.PI / 4
+    Offset(cos(angle).toFloat(), sin(angle).toFloat())
+}
+
 @Composable
-internal fun MineIcon(color: Color, modifier: Modifier = Modifier) {
+internal fun MineIcon(color: Color, modifier: Modifier = Modifier, scale: () -> Float = { 1f }) {
     Canvas(modifier) {
-        val radius = size.minDimension * .29f
+        val radius = size.minDimension * .29f * scale()
+        if (radius <= 0f) return@Canvas
         drawCircle(color, radius)
-        repeat(8) { index ->
-            val angle = index * Math.PI / 4
-            val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+        mineDirections.forEach { direction ->
             drawLine(color, center + direction * radius * .75f, center + direction * radius * 1.48f,
                 strokeWidth = radius * .38f, cap = StrokeCap.Round)
         }

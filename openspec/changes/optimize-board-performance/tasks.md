@@ -8,7 +8,7 @@
 
 ## 3. Reveal animation
 
-- [ ] 3.1 Share safe-cell animation timing across the board and cache mine geometry while retaining the current reveal timing and camera behavior.
+- [x] 3.1 Share safe-cell animation timing across the board and cache mine geometry while retaining the current reveal timing and camera behavior.
 
 ## 4. Session storage
 
