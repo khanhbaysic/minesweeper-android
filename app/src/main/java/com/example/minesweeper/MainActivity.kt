@@ -41,11 +41,12 @@ class MainActivity : ComponentActivity() {
         val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES
         applyAppearance(GameStore(this).themeMode().isDark(systemDark))
+        val initialState = model.state.value
+        val boardUpdates = model.state.map { it.copy(seconds = 0) }.distinctUntilChanged()
+        val clockUpdates = model.state.map { it.seconds }.distinctUntilChanged()
         setContent {
-            val boardUpdates = remember(model) { model.state.map { it.copy(seconds = 0) }.distinctUntilChanged() }
-            val clockUpdates = remember(model) { model.state.map { it.seconds }.distinctUntilChanged() }
-            val state = boardUpdates.collectAsStateWithLifecycle(model.state.value.copy(seconds = 0)).value
-            val elapsedSeconds = clockUpdates.collectAsStateWithLifecycle(model.state.value.seconds)
+            val state = boardUpdates.collectAsStateWithLifecycle(initialState.copy(seconds = 0)).value
+            val elapsedSeconds = clockUpdates.collectAsStateWithLifecycle(initialState.seconds)
             val dark = state.themeMode.isDark(isSystemInDarkTheme())
             LaunchedEffect(dark) { applyAppearance(dark) }
             val configuration = LocalConfiguration.current
