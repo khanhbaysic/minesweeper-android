@@ -12,7 +12,7 @@
 
 ## 4. Session storage
 
-- [ ] 4.1 Encode and persist snapshots with one ordered background writer and preserve saved-game compatibility.
+- [x] 4.1 Encode and persist snapshots with one ordered background writer and preserve saved-game compatibility.
 
 ## 5. Game engine
 

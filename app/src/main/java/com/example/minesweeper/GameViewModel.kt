@@ -38,11 +38,12 @@ data class GameUiState(
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = MinesweeperGame()
     private val store = GameStore(application)
-    private val saved = store.load()
-    private val mutableState = MutableStateFlow(GameUiState(
-        game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, records = store.records(),
-        themeMode = store.themeMode(), language = store.language(), recentMatches = store.recentMatches()
-    ))
+    private val mutableState = with(store.loadSession()) {
+        MutableStateFlow(GameUiState(
+            game = game, seconds = seconds, records = records, recentMatches = recentMatches,
+            themeMode = store.themeMode(), language = store.language()
+        ))
+    }
     val state = mutableState.asStateFlow()
     private var foreground = false
     private var ticker: Job? = null

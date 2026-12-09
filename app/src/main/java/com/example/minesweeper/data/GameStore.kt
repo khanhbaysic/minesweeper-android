@@ -1,12 +1,25 @@
 package com.example.minesweeper.data
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import com.example.minesweeper.game.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 data class Record(val played: Int = 0, val won: Int = 0, val bestSeconds: Int? = null)
-data class SavedGame(val game: GameState, val seconds: Int)
+private data class SavedGame(val game: GameState, val seconds: Int)
+
+internal data class SavedSession(
+    val game: GameState,
+    val seconds: Int,
+    val records: Map<Difficulty, Record>,
+    val recentMatches: Map<Difficulty, List<MatchResult>>
+)
 
 /** One atomic preference edit stores the board and its result, preventing duplicate records. */
 class GameStore(context: Context) {
@@ -29,7 +42,7 @@ class GameStore(context: Context) {
         preferences.edit().putString("language", language.tag).apply()
     }
 
-    fun records(): Map<Difficulty, Record> = Difficulty.entries.associateWith { difficulty ->
+    private fun records(): Map<Difficulty, Record> = Difficulty.entries.associateWith { difficulty ->
         val prefix = difficulty.name
         Record(
             preferences.getInt("${prefix}_played", 0),
@@ -38,7 +51,7 @@ class GameStore(context: Context) {
         )
     }
 
-    fun recentMatches(): Map<Difficulty, List<MatchResult>> {
+    private fun recentMatches(): Map<Difficulty, List<MatchResult>> {
         val history = runCatching { JSONObject(preferences.getString("match_history", null) ?: return emptyMap()) }
             .getOrNull() ?: return emptyMap()
         return Difficulty.entries.associateWith { difficulty ->
@@ -61,12 +74,24 @@ class GameStore(context: Context) {
         }
     }
 
+    internal fun loadSession(): SavedSession {
+        latestSession?.let { return it }
+        val saved = load()
+        return SavedSession(saved?.game ?: GameState(), saved?.seconds ?: 0, records(), recentMatches())
+    }
+
     fun save(
         game: GameState,
         seconds: Int,
         records: Map<Difficulty, Record>,
         recentMatches: Map<Difficulty, List<MatchResult>>
     ) {
+        enqueue(this, SavedSession(game, seconds, records, recentMatches))
+    }
+
+    @SuppressLint("ApplySharedPref") // The writer is already on IO and completes each edit in order.
+    private fun writeSession(session: SavedSession) {
+        val (game, seconds, records, recentMatches) = session
         val cells = JSONArray()
         game.cells.forEach { cell ->
             cells.put(JSONObject().put("mine", cell.mine).put("adjacent", cell.adjacent)
@@ -84,7 +109,7 @@ class GameStore(context: Context) {
             }
             history.put(difficulty.name, entries)
         }
-        preferences.edit().apply {
+        val saved = preferences.edit().apply {
             putString("game", json.toString())
             putString("match_history", history.toString())
             records.forEach { (difficulty, record) ->
@@ -92,10 +117,11 @@ class GameStore(context: Context) {
                 putInt("${difficulty.name}_won", record.won)
                 putInt("${difficulty.name}_best", record.bestSeconds ?: -1)
             }
-        }.apply()
+        }.commit()
+        if (!saved) Log.w("GameStore", "Could not write Minesweeper session")
     }
 
-    fun load(): SavedGame? = runCatching {
+    private fun load(): SavedGame? = runCatching {
         val json = JSONObject(preferences.getString("game", null) ?: return null)
         val difficulty = Difficulty.valueOf(json.getString("difficulty"))
         val array = json.getJSONArray("cells")
@@ -107,4 +133,24 @@ class GameStore(context: Context) {
         SavedGame(GameState(difficulty, cells, GameStatus.valueOf(json.getString("status")), json.getInt("exploded")),
             json.getInt("seconds").coerceAtLeast(0))
     }.getOrNull()
+
+    private companion object {
+        private data class SaveRequest(val store: GameStore, val session: SavedSession)
+
+        // Every snapshot includes the complete session, so a newer pending save can replace an older one.
+        private val saves = Channel<SaveRequest>(Channel.CONFLATED)
+        @Volatile private var latestSession: SavedSession? = null
+
+        init {
+            CoroutineScope(Dispatchers.IO).launch {
+                for (request in saves) request.store.writeSession(request.session)
+            }
+        }
+
+        @Synchronized
+        private fun enqueue(store: GameStore, session: SavedSession) {
+            latestSession = session
+            saves.trySend(SaveRequest(store, session))
+        }
+    }
 }
