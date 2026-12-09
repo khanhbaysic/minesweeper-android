@@ -208,6 +208,21 @@ Newly opened safe cells and their clues SHALL quickly grow from the center of ea
 - **WHEN** a player opens neighbors by tapping a clue with a matching flag count
 - **THEN** each newly opened cell grows into place as the faster wave reaches it, while gameplay actions remain available.
 
+### Requirement: Frame the first opening
+After the first successful reveal of an ongoing round, the camera SHALL wait for the reveal wave and then zoom as far as possible within its normal limits while keeping all newly opened cells clear of the header and mode selector. It SHALL center the tapped cell as closely as those bounds allow. A pan or pinch SHALL interrupt the camera move.
+
+#### Scenario: Open an off-center block
+- **WHEN** the first reveal opens a group whose edges would be clipped if the tapped cell were centered
+- **THEN** the camera shifts just enough to keep the whole group visible at the largest scale that fits.
+
+#### Scenario: Resume or keep playing
+- **WHEN** the player returns from the start screen to the same ongoing round or reveals more cells after the first opening
+- **THEN** the board retains its current camera view until the player moves it or the round ends.
+
+#### Scenario: Open the first cell with animations disabled
+- **WHEN** the first reveal takes place with Android animations disabled
+- **THEN** the opened cells appear and the camera frames them immediately.
+
 ### Requirement: Detonation screen motion
 The first detonation that ends a round SHALL cause one brief lateral screen shake. A zoomed or panned board SHALL smoothly recenter and fit all cells during the mine reveal. With system animations disabled, the full board and available result controls SHALL appear immediately.
 

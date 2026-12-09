@@ -55,6 +55,35 @@ class BoardGeometryTest {
     }
 
     @Test
+    fun openingFocusUsesTheFullWidthAndKeepsTheFarEdgeVisible() {
+        val geometry = BoardGeometry(IntSize(400, 800), IntSize(360, 480), IntRect(20, 110, 380, 620))
+        val visibleArea = IntRect(20, 110, 380, 760)
+        val region = IntRect(80, 40, 200, 240)
+        val tappedCell = Offset(100f, 140f)
+        val focus = requireNotNull(geometry.focusRegion(region, tappedCell, visibleArea))
+        val origin = geometry.center + focus.offset - Offset(180f, 240f) * focus.scale
+
+        assertEquals(358f / 120, focus.scale, .001f)
+        assertEquals(21f, origin.x + region.left * focus.scale, .001f)
+        assertEquals(379f, origin.x + region.right * focus.scale, .001f)
+        assertEquals(435f, origin.y + tappedCell.y * focus.scale, .001f)
+        assertTrue(origin.y + region.top * focus.scale > visibleArea.top)
+        assertTrue(origin.y + region.bottom * focus.scale < visibleArea.bottom)
+    }
+
+    @Test
+    fun smallOpeningCentersTheTapUpToTheNormalZoomLimit() {
+        val geometry = BoardGeometry(IntSize(400, 800), IntSize(360, 480), IntRect(20, 110, 380, 620))
+        val visibleArea = IntRect(20, 110, 380, 760)
+        val tappedCell = Offset(180f, 220f)
+        val focus = requireNotNull(geometry.focusRegion(IntRect(160, 200, 200, 240), tappedCell, visibleArea))
+        val origin = geometry.center + focus.offset - Offset(180f, 240f) * focus.scale
+
+        assertEquals(geometry.maxScale, focus.scale, .001f)
+        assertOffset(Offset(200f, 435f), origin + tappedCell * focus.scale)
+    }
+
+    @Test
     fun pinchingPastTheRestingRangeHasProgressiveResistanceAndAHardStop() {
         val geometry = BoardGeometry(viewport = IntSize(320, 600), board = IntSize(320, 320))
         val first = geometry.scaleForPinch(MIN_RESTING_SCALE, .8f)

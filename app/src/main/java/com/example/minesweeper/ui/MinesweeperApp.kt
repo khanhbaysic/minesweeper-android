@@ -143,7 +143,7 @@ fun MinesweeperApp(
     }
     val dismissPanel = { panel = null }
     val goHome = {
-        viewport.stopAnimation()
+        viewport.interruptCamera()
         viewport.releaseZoom()
         onHome()
     }
@@ -326,6 +326,7 @@ private fun RoundBoard(
         label = "Replay controls"
     )
     var replayHeight by remember { mutableStateOf(104.dp) }
+    var modeSwitchHeight by remember { mutableStateOf(56.dp) }
     val density = LocalDensity.current
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val direction = LocalLayoutDirection.current
@@ -351,7 +352,11 @@ private fun RoundBoard(
         key(state.roundId) {
             GameBoard(
                 game, state.flagMode, viewport, onTap, onFlag, Modifier.matchParentSize(), fitPadding,
-                wave, elapsed?.asState(), lossComplete, state.cellReveal
+                wave, elapsed?.asState(), lossComplete, state.cellReveal,
+                openingFocusPadding = if (state.boardOpen) PaddingValues.Absolute(
+                    left = leftMargin, top = topMargin, right = rightMargin,
+                    bottom = bottomMargin + modeSwitchHeight + 8.dp
+                ) else null
             )
         }
         Box(Modifier.matchParentSize().padding(top = topMargin, bottom = bottomMargin, start = leftMargin, end = rightMargin)) {
@@ -385,6 +390,7 @@ private fun RoundBoard(
             ModeSwitch(
                 state.flagMode, true, onSelectFlagMode,
                 Modifier.align(Alignment.BottomCenter).padding(start = leftMargin, end = rightMargin, bottom = bottomMargin)
+                    .onSizeChanged { modeSwitchHeight = with(density) { it.height.toDp() } }
             )
         }
     }

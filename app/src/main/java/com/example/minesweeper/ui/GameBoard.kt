@@ -85,7 +85,8 @@ internal fun GameBoard(
     wave: RevealWave? = null,
     waveElapsed: State<Float>? = null,
     lossComplete: Boolean = true,
-    cellReveal: CellReveal? = null
+    cellReveal: CellReveal? = null,
+    openingFocusPadding: PaddingValues? = null
 ) {
     val colors = LocalBoardColors.current
     BoxWithConstraints(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
@@ -97,19 +98,27 @@ internal fun GameBoard(
         val viewportSize = IntSize(constraints.maxWidth, constraints.maxHeight)
         val layoutDirection = LocalLayoutDirection.current
         val density = LocalDensity.current
-        val fitArea = with(density) {
+        fun paddedArea(padding: PaddingValues) = with(density) {
             IntRect(
-                fitPadding.calculateLeftPadding(layoutDirection).roundToPx(),
-                fitPadding.calculateTopPadding().roundToPx(),
-                viewportSize.width - fitPadding.calculateRightPadding(layoutDirection).roundToPx(),
-                viewportSize.height - fitPadding.calculateBottomPadding().roundToPx()
+                padding.calculateLeftPadding(layoutDirection).roundToPx(),
+                padding.calculateTopPadding().roundToPx(),
+                viewportSize.width - padding.calculateRightPadding(layoutDirection).roundToPx(),
+                viewportSize.height - padding.calculateBottomPadding().roundToPx()
             )
         }
+        val fitArea = paddedArea(fitPadding)
         val tilePixels = BoardGeometry.fitTilePixels(IntSize(fitArea.width, fitArea.height), rows, columns)
         if (tilePixels > 0) {
             val geometry = BoardGeometry(viewportSize, IntSize(tilePixels * columns, tilePixels * rows), fitArea)
             val tileSize = with(density) { tilePixels.toDp() }
             SideEffect { viewport.updateGeometry(geometry) }
+            val openingWave = safeWave.takeIf { cellReveal?.isFirst == true && game.status == GameStatus.PLAYING }
+            val visibleArea = openingFocusPadding?.let(::paddedArea)
+            LaunchedEffect(openingWave, geometry, visibleArea) {
+                if (openingWave != null && visibleArea != null) {
+                    viewport.frameOpening(game, openingWave, geometry, tilePixels, visibleArea)
+                }
+            }
 
             val navigation = if (viewport.isFittingAfterLoss) Modifier else {
                 Modifier.boardGestures(viewport, geometry).semantics {
@@ -123,7 +132,7 @@ internal fun GameBoard(
                     )
                     scrollBy { x, y ->
                         val before = viewport.offset(geometry)
-                        viewport.stopAnimation()
+                        viewport.interruptCamera()
                         viewport.gesture(geometry, geometry.center, Offset(-x, -y), 1f)
                         viewport.releaseZoom()
                         viewport.offset(geometry) != before
@@ -154,8 +163,16 @@ internal fun GameBoard(
                                     }
                                     crossed
                                 } else lostMine
-                                BoardCell(game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival,
-                                    safeWave, { onTap(index) }, { onFlag(index) })
+                                BoardCell(
+                                    game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival, safeWave,
+                                    onTap = {
+                                        if (game.status == GameStatus.READY && !flagMode && !game.cells[index].flagged) {
+                                            viewport.requestOpeningFocus()
+                                        }
+                                        onTap(index)
+                                    },
+                                    onFlag = { onFlag(index) }
+                                )
                             }
                         }
                     }
@@ -163,6 +180,37 @@ internal fun GameBoard(
             }
         }
     }
+}
+
+private fun BoardViewport.frameOpening(
+    game: GameState,
+    wave: RevealWave,
+    geometry: BoardGeometry,
+    tilePixels: Int,
+    visibleArea: IntRect
+) {
+    val columns = game.difficulty.columns
+    var top = wave.row
+    var bottom = wave.row
+    var left = wave.column
+    var right = wave.column
+    var lastArrival = 0
+    game.cells.forEachIndexed { index, cell ->
+        if (cell.revealed && !cell.mine) {
+            val row = index / columns
+            val column = index % columns
+            top = minOf(top, row)
+            bottom = maxOf(bottom, row)
+            left = minOf(left, column)
+            right = maxOf(right, column)
+            lastArrival = maxOf(lastArrival, wave.arrivalMillis(index).roundToInt())
+        }
+    }
+    val region = IntRect(left * tilePixels, top * tilePixels, (right + 1) * tilePixels, (bottom + 1) * tilePixels)
+    val tappedCell = Offset((wave.column + .5f) * tilePixels, (wave.row + .5f) * tilePixels)
+    val focus = geometry.focusRegion(region, tappedCell, visibleArea) ?: return
+    // Allow the last cell to finish drawing before moving the camera.
+    focusOpening(geometry, focus, lastArrival + RevealWave.POP_MILLIS + 32)
 }
 
 @OptIn(ExperimentalFoundationApi::class)

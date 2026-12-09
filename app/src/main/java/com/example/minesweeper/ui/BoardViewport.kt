@@ -36,6 +36,8 @@ internal const val MIN_ELASTIC_SCALE = .6f
 private const val MIN_PINCH_SCALE = .14f
 private const val PAN_MARGIN_FRACTION = .35f
 
+internal data class BoardFocus(val scale: Float, val offset: Offset)
+
 internal data class BoardGeometry(
     val viewport: IntSize,
     val board: IntSize,
@@ -85,6 +87,28 @@ internal data class BoardGeometry(
         return clamp(offset + visible - cell, scale)
     }
 
+    fun focusRegion(region: IntRect, target: Offset, visibleArea: IntRect): BoardFocus? {
+        // Leave one pixel at the edges for rounding during layout and drawing.
+        val targetScale = minOf(maxScale, (visibleArea.width - 2f) / region.width, (visibleArea.height - 2f) / region.height)
+        if (targetScale < MIN_RESTING_SCALE) return null
+
+        val boardCenter = Offset(board.width / 2f, board.height / 2f)
+        val scaledOrigin = center - boardCenter * targetScale
+        val limit = panLimit(targetScale)
+        val minX = maxOf(-limit.x, visibleArea.left + 1f - scaledOrigin.x - region.left * targetScale)
+        val maxX = minOf(limit.x, visibleArea.right - 1f - scaledOrigin.x - region.right * targetScale)
+        val minY = maxOf(-limit.y, visibleArea.top + 1f - scaledOrigin.y - region.top * targetScale)
+        val maxY = minOf(limit.y, visibleArea.bottom - 1f - scaledOrigin.y - region.bottom * targetScale)
+        if (minX > maxX + .001f || minY > maxY + .001f) return null
+
+        val visibleCenter = Offset(visibleArea.left + visibleArea.width / 2f, visibleArea.top + visibleArea.height / 2f)
+        val desired = visibleCenter - scaledOrigin - target * targetScale
+        return BoardFocus(targetScale, Offset(
+            desired.x.coerceIn(minX, maxOf(minX, maxX)),
+            desired.y.coerceIn(minY, maxOf(minY, maxY))
+        ))
+    }
+
     companion object {
         fun fitTilePixels(viewport: IntSize, rows: Int, columns: Int): Int =
             minOf(viewport.width / columns, viewport.height / rows)
@@ -92,12 +116,14 @@ internal data class BoardGeometry(
 }
 
 private data class BoardTransform(val scale: Float = STARTING_SCALE, val panFraction: Offset = Offset.Zero)
+private enum class OpeningFocus { READY, PENDING, HANDLED }
 
 @Stable
 internal class BoardViewport(private val scope: CoroutineScope) {
     private var transform by mutableStateOf(BoardTransform())
     private var geometry by mutableStateOf<BoardGeometry?>(null)
     private var animation: Job? = null
+    private var openingFocus = OpeningFocus.READY
 
     var isFittingAfterLoss by mutableStateOf(false)
         private set
@@ -130,6 +156,7 @@ internal class BoardViewport(private val scope: CoroutineScope) {
 
     fun zoomBy(factor: Float) {
         val geometry = geometry ?: return
+        interruptCamera()
         val target = (scale.coerceAtLeast(MIN_RESTING_SCALE) * factor).coerceIn(MIN_RESTING_SCALE, geometry.maxScale)
         val targetOffset = geometry.offsetForZoom(offset(geometry), scale, target, geometry.center)
         animateTo(geometry, target, targetOffset)
@@ -137,7 +164,23 @@ internal class BoardViewport(private val scope: CoroutineScope) {
 
     fun fit() {
         val geometry = geometry ?: return
+        interruptCamera()
         animateTo(geometry, STARTING_SCALE, Offset.Zero)
+    }
+
+    fun requestOpeningFocus() {
+        if (openingFocus == OpeningFocus.READY) openingFocus = OpeningFocus.PENDING
+    }
+
+    fun focusOpening(geometry: BoardGeometry, focus: BoardFocus, openingMillis: Int) {
+        if (openingFocus != OpeningFocus.PENDING) return
+        openingFocus = OpeningFocus.HANDLED
+        animateTo(geometry, focus.scale, focus.offset, tween(durationMillis = 360, delayMillis = openingMillis))
+    }
+
+    fun interruptCamera() {
+        if (openingFocus == OpeningFocus.PENDING) openingFocus = OpeningFocus.HANDLED
+        stopAnimation()
     }
 
     fun releaseZoom() {
@@ -221,11 +264,13 @@ internal class BoardViewport(private val scope: CoroutineScope) {
                 val savedTransform = if (viewport.isFittingAfterLoss) {
                     BoardTransform(scale = viewport.scale.coerceIn(MIN_RESTING_SCALE, STARTING_SCALE))
                 } else viewport.transform.copy(scale = viewport.scale.coerceAtLeast(MIN_RESTING_SCALE))
-                listOf(savedTransform.scale, savedTransform.panFraction.x, savedTransform.panFraction.y)
+                listOf(savedTransform.scale, savedTransform.panFraction.x, savedTransform.panFraction.y,
+                    if (viewport.openingFocus == OpeningFocus.READY) 0f else 1f)
             },
             restore = { values ->
                 BoardViewport(scope).apply {
                     transform = BoardTransform(values[0], Offset(values[1], values[2]))
+                    if (values.getOrNull(3) == 1f) openingFocus = OpeningFocus.HANDLED
                 }
             }
         )
@@ -242,7 +287,7 @@ internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeom
     pointerInput(viewport, geometry) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            viewport.stopAnimation()
+            viewport.interruptCamera()
             var transforming = false
             try {
                 do {
