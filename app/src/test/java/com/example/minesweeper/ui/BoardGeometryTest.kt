@@ -3,6 +3,7 @@ package com.example.minesweeper.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import com.example.minesweeper.data.BoardCamera
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,49 @@ class BoardGeometryTest {
         val offset = geometry.offsetForZoom(Offset(10f, 0f), 1.5f, 3f, Offset(110f, 320f))
 
         assertEquals(Offset(70f, -20f), offset)
+    }
+
+    @Test
+    fun savedCameraRestoresTheSameZoomAndOffset() {
+        val geometry = BoardGeometry(IntSize(320, 720), IntSize(320, 480))
+        val offset = Offset(-88.125f, 204.125f)
+        val savedView = geometry.captureCamera(1.75f, offset)
+
+        val restored = geometry.restoreCamera(savedView)
+
+        assertEquals(1.75f, restored.scale, 0f)
+        assertOffset(offset, restored.offset)
+    }
+
+    @Test
+    fun savedCameraKeepsTheBoardPointAtAChangedSize() {
+        val original = BoardGeometry(IntSize(360, 720), IntSize(360, 540))
+        val resized = BoardGeometry(IntSize(240, 540), IntSize(240, 360))
+        val savedView = original.captureCamera(2f, Offset(120f, -180f))
+
+        val restored = resized.restoreCamera(savedView)
+
+        assertEquals(2f, restored.scale, 0f)
+        assertOffset(Offset(80f, -120f), restored.offset)
+    }
+
+    @Test
+    fun savedOffBoardPointRespectsTheNewZoomAndPanLimits() {
+        val original = BoardGeometry(IntSize(320, 900), IntSize(260, 260))
+        val offset = Offset(100f, -290f)
+        val savedView = original.captureCamera(MIN_RESTING_SCALE, offset)
+
+        assertTrue(savedView.boardY > .5f)
+        assertOffset(offset, original.restoreCamera(savedView).offset)
+
+        val resized = BoardGeometry(IntSize(340, 460), IntSize(260, 260))
+        val restored = resized.restoreCamera(savedView)
+        assertEquals(MIN_RESTING_SCALE, restored.scale, 0f)
+        assertOffset(Offset(100f, -resized.panLimit(MIN_RESTING_SCALE).y), restored.offset)
+
+        val farZoom = resized.restoreCamera(BoardCamera(12f, savedView.boardX, savedView.boardY))
+        assertEquals(resized.maxScale, farZoom.scale, 0f)
+        assertEquals(-resized.panLimit(farZoom.scale).y, farZoom.offset.y, .001f)
     }
 
     @Test

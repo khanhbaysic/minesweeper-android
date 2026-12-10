@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name" translatable="false">Minesweeper</string>
-    <string name="more_options">More options</string>
+    <string name="settings">Settings</string>
     <string name="return_to_start">Back to start</string>
     <string name="resume_round">Resume game</string>
     <string name="easier_difficulty">Lower difficulty</string>
@@ -19,17 +19,22 @@
     <string name="medium">Medium</string>
     <string name="hard">Hard</string>
     <string name="extreme">Extreme</string>
-    <plurals name="difficulty_details">
-        <item quantity="one">%1$d × %2$d · %3$d mine</item>
-        <item quantity="other">%1$d × %2$d · %3$d mines</item>
-    </plurals>
+    <string name="game_board">Game board</string>
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
     <string name="fit_board">Fit board</string>
-    <string name="appearance">Appearance</string>
+    <string name="themes">Themes</string>
+    <string name="themes_expanded">Expanded</string>
+    <string name="themes_collapsed">Collapsed</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="theme_iris">Iris</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_copper">Copper</string>
+    <string name="theme_mint">Mint</string>
+    <string name="theme_galaxy">Galaxy</string>
+    <string name="theme_seabed">Seabed</string>
     <string name="language">Language</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_vietnamese" translatable="false">Tiếng Việt</string>
@@ -39,7 +44,7 @@
     <string name="help_clues">Each number tells you how many mines are in the eight surrounding cells, including diagonals.</string>
     <string name="help_flags">Long-press a cell to place or remove a flag, or select Flag mode and tap.</string>
     <string name="help_chord">Tap an opened clue again when the flag count around it matches the number. This opens the other neighbors. A misplaced flag can still cause a loss.</string>
-    <string name="help_zoom">Pinch to zoom and drag in any direction, even past the board’s edges. Choose Fit board in the menu to center the whole grid.</string>
+    <string name="help_zoom">Pinch to zoom and drag in any direction, even past the board’s edges. The board’s accessibility actions include Zoom in, Zoom out, and Fit board.</string>
     <string name="help_resume">Your round saves automatically. The timer pauses on the start screen and when you leave the app.</string>
     <string name="statistics">Statistics</string>
     <string name="round_summary">%1$s · %2$s</string>
@@ -59,7 +64,8 @@
     <string name="new_game_question">Start a new round?</string>
     <string name="new_game_explanation">Starting a new round will replace your current board.</string>
     <string name="keep_playing">Keep playing</string>
-    <string name="result_won">You won!</string>
+    <string name="result_won">You Win!</string>
+    <string name="tap_to_begin">Tap to begin.</string>
     <string name="result_lost">You hit a mine</string>
     <string name="cell_description">Row %1$d, column %2$d, %3$s</string>
     <string name="cell_covered">covered</string>
@@ -67,6 +73,7 @@
     <string name="cell_flagged">flagged</string>
     <string name="cell_wrong_flag">incorrect flag</string>
     <string name="cell_mine">mine</string>
+    <string name="cell_flagged_mine">flagged mine</string>
     <string name="cell_exploded">detonated mine</string>
     <plurals name="cell_clue">
         <item quantity="one">%d adjacent mine</item>

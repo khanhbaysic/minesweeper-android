@@ -1,8 +1,9 @@
 <resources>
-    <color name="minesweeper_primary">#234FD4</color>
+    <!-- Match the Compose light and dark palettes during window launch. -->
+    <color name="minesweeper_primary">#7EA9BE</color>
     <color name="minesweeper_icon_background">#2855DC</color>
-    <color name="minesweeper_background">#F4F6FF</color>
-    <color name="minesweeper_dark_background">#111725</color>
+    <color name="minesweeper_background">#F6F6F4</color>
+    <color name="minesweeper_dark_background">#101720</color>
     <bool name="minesweeper_light_system_bars">true</bool>
 
     <style name="Base.Theme.Minesweeper" parent="Theme.Material3.DayNight.NoActionBar">

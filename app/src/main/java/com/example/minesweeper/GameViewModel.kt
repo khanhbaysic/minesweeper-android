@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.minesweeper.data.AppLanguage
+import com.example.minesweeper.data.BoardCamera
 import com.example.minesweeper.data.GameStore
 import com.example.minesweeper.data.MatchResult
 import com.example.minesweeper.data.Record
@@ -29,7 +30,8 @@ data class GameUiState(
     val roundId: Int = 0,
     val boardOpen: Boolean = false,
     val recentMatches: Map<Difficulty, List<MatchResult>> = emptyMap(),
-    val cellReveal: CellReveal? = null
+    val cellReveal: CellReveal? = null,
+    val camera: BoardCamera? = null
 ) {
     val canResume: Boolean
         get() = game.status == GameStatus.PLAYING || (game.status == GameStatus.READY && game.flags > 0)
@@ -40,8 +42,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val store = GameStore(application)
     private val saved = store.load()
     private val mutableState = MutableStateFlow(GameUiState(
-        game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, records = store.records(),
-        themeMode = store.themeMode(), language = store.language(), recentMatches = store.recentMatches()
+        game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, flagMode = saved?.flagMode ?: false,
+        records = store.records(),
+        themeMode = store.themeMode(), language = store.language(), recentMatches = store.recentMatches(),
+        camera = saved?.camera
     ))
     val state = mutableState.asStateFlow()
     private var foreground = false
@@ -57,7 +61,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectFlagMode(enabled: Boolean) {
-        mutableState.value = state.value.copy(flagMode = enabled)
+        val current = state.value
+        if (!current.boardOpen || current.game.finished || current.flagMode == enabled) return
+        mutableState.value = current.copy(flagMode = enabled)
+        store.saveFlagMode(enabled)
     }
 
     fun showHome() {
@@ -72,6 +79,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!state.value.canResume) return
         mutableState.value = state.value.copy(boardOpen = true)
         updateTicker()
+    }
+
+    fun checkpointCamera(roundId: Int, camera: BoardCamera) {
+        val current = state.value
+        if (roundId != current.roundId || !current.boardOpen || !current.canResume || camera == current.camera) return
+        mutableState.value = current.copy(camera = camera)
+        store.saveCamera(camera)
     }
 
     fun selectTheme(mode: ThemeMode) {
@@ -109,7 +123,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val current = state.value
         mutableState.value = current.copy(
             game = engine.newGame(difficulty), seconds = 0, flagMode = false,
-            roundId = current.roundId + 1, boardOpen = true, cellReveal = null
+            roundId = current.roundId + 1, boardOpen = true, cellReveal = null, camera = null
         )
         persist()
     }
@@ -165,5 +179,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun persist() = with(state.value) { store.save(game, seconds, records, recentMatches) }
+    private fun persist() = with(state.value) {
+        store.save(game, seconds, records, recentMatches, camera.takeIf { canResume }, flagMode && canResume)
+    }
 }

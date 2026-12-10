@@ -22,11 +22,19 @@ Elapsed time SHALL count whole seconds of active play while the activity is star
 - **THEN** the elapsed time excludes time spent on the start screen, and the board and its progress are restored.
 
 ### Requirement: Local session recovery
-The app SHALL save the board, elapsed whole seconds, and difficulty records together after a board change, when starting a new board, when leaving for the start screen, and when the activity stops. On launch the start screen SHALL offer Resume for a readable unfinished round with reveals or placed flags.
+The app SHALL save the board, elapsed whole seconds, and difficulty records together after a board change, when starting a new board, when leaving for the start screen, and when the activity stops. It SHALL save the selected input mode when it changes. On launch the start screen SHALL offer Resume for a readable unfinished round with reveals or placed flags.
 
 #### Scenario: Return after process restart
 - **WHEN** the app restarts after an active round was saved and the player selects Resume
-- **THEN** it restores the difficulty, mine layout, clues, opened cells, flags, round status, and saved seconds. Flag mode starts off in the newly created view model.
+- **THEN** it restores the difficulty, mine layout, clues, opened cells, flags, round status, saved seconds, and the selected input mode.
+
+#### Scenario: Leave after changing only the input mode
+- **WHEN** the player selects Reveal or Flag and leaves without making another board move
+- **THEN** Resume selects that mode, including after a process restart.
+
+#### Scenario: Resume a board without a saved input mode
+- **WHEN** the unfinished board is readable and its input mode is absent or unreadable
+- **THEN** Resume restores the board and progress in Reveal mode.
 
 #### Scenario: No usable board snapshot
 - **WHEN** the stored board is absent, has unreadable JSON, or has a cell count that matches neither its current preset nor a supported earlier board size
@@ -56,11 +64,11 @@ The app SHALL keep independent records for each difficulty. The first successful
 - **THEN** the win count increases and the best time remains 65 seconds.
 
 ### Requirement: Recent completed matches
-The app SHALL store the outcome, difficulty, completion date, and elapsed time of the five most recently completed rounds at each difficulty. The win screen SHALL show up to five entries for that win's difficulty, newest first and including the current win. The list SHALL distinguish wins and losses and use the selected language.
+The app SHALL store the outcome, difficulty, completion date, and elapsed time of the five most recently completed rounds at each difficulty. The win screen SHALL show up to five entries for that win's difficulty, newest first and including the current win. Each row SHALL display the difficulty and outcome in the selected language, along with the date and elapsed time.
 
 #### Scenario: Show a first win with earlier losses
 - **WHEN** the player wins their first Medium round after two Medium losses and one Easy win
-- **THEN** the Medium win screen shows the current win first, then the two Medium losses in completion order from newest to oldest, with a date, time, and outcome on each row.
+- **THEN** the Medium win screen shows the current win first, then the two Medium losses in completion order from newest to oldest. Each row shows Medium with its outcome, date, and elapsed time.
 
 #### Scenario: Keep a bounded history without duplicates
 - **WHEN** the player finishes a sixth Hard round and later recreates the activity or relaunches the app

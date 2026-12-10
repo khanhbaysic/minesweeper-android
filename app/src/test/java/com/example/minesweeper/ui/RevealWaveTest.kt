@@ -7,6 +7,15 @@ import org.junit.Test
 
 class RevealWaveTest {
     @Test
+    fun boardEntranceGrowsToTheFarCorner() {
+        val duration = RevealWave.ENTRANCE_MILLIS.toFloat()
+        assertEquals(0f, RevealWave.entranceRadius(300f, 400f, 0f), .001f)
+        assertEquals(250f, RevealWave.entranceRadius(300f, 400f, duration / 2), .001f)
+        assertEquals(500f, RevealWave.entranceRadius(300f, 400f, duration), .001f)
+        assertEquals(500f, RevealWave.entranceRadius(300f, 400f, duration + 1), .001f)
+    }
+
+    @Test
     fun growsByDistanceWithDiagonalTies() {
         val wave = RevealWave.forLoss(origin = 24, rows = 7, columns = 7)
 

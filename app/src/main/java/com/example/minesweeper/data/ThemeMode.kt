@@ -1,11 +1,12 @@
 package com.example.minesweeper.data
 
-enum class ThemeMode {
-    SYSTEM, LIGHT, DARK;
+enum class ThemeMode(val isDark: Boolean) {
+    SYSTEM(false), LIGHT(false), DARK(true), IRIS(false), ROSE(false),
+    COPPER(true), MINT(true), GALAXY(true), SEABED(true);
 
-    fun isDark(systemDark: Boolean): Boolean = when (this) {
-        SYSTEM -> systemDark
-        LIGHT -> false
-        DARK -> true
+    fun resolved(systemDark: Boolean): ThemeMode = when {
+        this != SYSTEM -> this
+        systemDark -> DARK
+        else -> LIGHT
     }
 }

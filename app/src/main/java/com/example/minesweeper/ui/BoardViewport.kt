@@ -15,16 +15,19 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import com.example.minesweeper.data.BoardCamera
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -35,6 +38,7 @@ internal const val MIN_RESTING_SCALE = .7f
 internal const val MIN_ELASTIC_SCALE = .6f
 private const val MIN_PINCH_SCALE = .14f
 private const val PAN_MARGIN_FRACTION = .35f
+private const val FOCUS_MILLIS = 450
 
 internal data class BoardFocus(val scale: Float, val offset: Offset)
 
@@ -70,6 +74,21 @@ internal data class BoardGeometry(
     fun clamp(offset: Offset, scale: Float): Offset {
         val limit = panLimit(scale)
         return Offset(offset.x.coerceIn(-limit.x, limit.x), offset.y.coerceIn(-limit.y, limit.y))
+    }
+
+    fun captureCamera(scale: Float, offset: Offset): BoardCamera = BoardCamera(
+        scale,
+        (0f - offset.x) / (board.width * scale),
+        (0f - offset.y) / (board.height * scale)
+    )
+
+    fun restoreCamera(camera: BoardCamera): BoardFocus {
+        val scale = camera.scale.coerceIn(MIN_RESTING_SCALE, maxScale)
+        val offset = Offset(
+            0f - camera.boardX * (board.width * scale),
+            0f - camera.boardY * (board.height * scale)
+        )
+        return BoardFocus(scale, clamp(offset, scale))
     }
 
     fun offsetForZoom(offset: Offset, fromScale: Float, toScale: Float, focus: Offset): Offset {
@@ -119,13 +138,18 @@ private data class BoardTransform(val scale: Float = STARTING_SCALE, val panFrac
 private enum class OpeningFocus { READY, PENDING, HANDLED }
 
 @Stable
-internal class BoardViewport(private val scope: CoroutineScope) {
+internal class BoardViewport(
+    private val scope: CoroutineScope,
+    private val onCameraSettled: (BoardCamera) -> Unit
+) {
     private var transform by mutableStateOf(BoardTransform())
     private var geometry by mutableStateOf<BoardGeometry?>(null)
     private var animation: Job? = null
     private var openingFocus = OpeningFocus.READY
+    private var resumeTarget: BoardCamera? = null
+    private val animationsDisabled get() = scope.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
 
-    var isFittingAfterLoss by mutableStateOf(false)
+    var isFittingAfterRoundEnd by mutableStateOf(false)
         private set
     val scale get() = transform.scale
     val canZoomIn get() = geometry?.let { scale < it.maxScale } == true
@@ -138,7 +162,34 @@ internal class BoardViewport(private val scope: CoroutineScope) {
         geometry = value
         when {
             scale > value.maxScale -> transform = transform.copy(scale = value.maxScale)
-            scale < MIN_RESTING_SCALE && !isFittingAfterLoss -> transform = transform.copy(scale = MIN_RESTING_SCALE)
+            scale < MIN_RESTING_SCALE && !isFittingAfterRoundEnd -> transform = transform.copy(scale = MIN_RESTING_SCALE)
+        }
+        if (animationsDisabled) resumeCamera(value)
+    }
+
+    fun savedCamera(): BoardCamera? {
+        resumeTarget?.let { return it }
+        val geometry = geometry ?: return null
+        val restingScale = scale.coerceAtLeast(MIN_RESTING_SCALE)
+        return geometry.captureCamera(restingScale, geometry.clamp(offset(geometry), restingScale))
+    }
+
+    fun prepareResume(camera: BoardCamera?) {
+        interruptCamera()
+        resumeTarget = camera
+        transform = BoardTransform(scale = camera?.scale?.coerceIn(MIN_RESTING_SCALE, STARTING_SCALE) ?: STARTING_SCALE)
+        if (animationsDisabled) geometry?.let(::resumeCamera)
+    }
+
+    fun resumeCamera(geometry: BoardGeometry) {
+        val target = resumeTarget?.let(geometry::restoreCamera) ?: return
+        if (animationsDisabled || (scale == target.scale && offset(geometry) == target.offset)) {
+            applyTransform(geometry, target.scale, target.offset)
+            resumeTarget = null
+            return
+        }
+        animateTo(geometry, target.scale, target.offset, tween(FOCUS_MILLIS)) {
+            resumeTarget = null
         }
     }
 
@@ -169,36 +220,46 @@ internal class BoardViewport(private val scope: CoroutineScope) {
     }
 
     fun requestOpeningFocus() {
-        if (openingFocus == OpeningFocus.READY) openingFocus = OpeningFocus.PENDING
+        if (openingFocus != OpeningFocus.READY) return
+        if (resumeTarget != null) interruptCamera()
+        openingFocus = OpeningFocus.PENDING
     }
 
     fun focusOpening(geometry: BoardGeometry, focus: BoardFocus, openingMillis: Int) {
         if (openingFocus != OpeningFocus.PENDING) return
         openingFocus = OpeningFocus.HANDLED
-        animateTo(geometry, focus.scale, focus.offset, tween(durationMillis = 360, delayMillis = openingMillis))
+        animateTo(geometry, focus.scale, focus.offset, tween(FOCUS_MILLIS, delayMillis = openingMillis))
+    }
+
+    fun onTouchDown() {
+        if (resumeTarget == null) interruptCamera()
     }
 
     fun interruptCamera() {
+        resumeTarget = null
         if (openingFocus == OpeningFocus.PENDING) openingFocus = OpeningFocus.HANDLED
         stopAnimation()
     }
 
     fun releaseZoom() {
-        if (scale >= MIN_RESTING_SCALE || isFittingAfterLoss) return
+        if (resumeTarget != null || isFittingAfterRoundEnd) return
+        if (scale >= MIN_RESTING_SCALE) {
+            savedCamera()?.let(onCameraSettled)
+            return
+        }
         val geometry = geometry ?: return
         animateTo(geometry, MIN_RESTING_SCALE, offset(geometry), tween(420))
     }
 
-    suspend fun fitAfterLoss() {
+    suspend fun fitAfterRoundEnd(pauseMillis: Int = 0) {
+        interruptCamera()
         val targetScale = scale.coerceIn(MIN_RESTING_SCALE, STARTING_SCALE)
         if (scale == targetScale && transform.panFraction == Offset.Zero) return
-        stopAnimation()
         val start = transform
-        val detonationPauseMillis = 90
         val zoomOutMillis = 740
-        isFittingAfterLoss = true
+        isFittingAfterRoundEnd = true
         try {
-            animate(0f, 1f, animationSpec = tween(zoomOutMillis, delayMillis = detonationPauseMillis)) { progress, _ ->
+            animate(0f, 1f, animationSpec = tween(zoomOutMillis, delayMillis = pauseMillis)) { progress, _ ->
                 val remaining = 1f - progress
                 transform = BoardTransform(
                     scale = targetScale + (start.scale - targetScale) * remaining,
@@ -207,7 +268,7 @@ internal class BoardViewport(private val scope: CoroutineScope) {
             }
         } finally {
             transform = BoardTransform(scale = targetScale)
-            isFittingAfterLoss = false
+            isFittingAfterRoundEnd = false
         }
     }
 
@@ -217,7 +278,7 @@ internal class BoardViewport(private val scope: CoroutineScope) {
 
     fun showCell(row: Int, column: Int, rows: Int, columns: Int) {
         val geometry = geometry ?: return
-        stopAnimation()
+        interruptCamera()
         applyTransform(geometry, scale, geometry.offsetToShowCell(offset(geometry), scale, row, column, rows, columns))
     }
 
@@ -229,7 +290,8 @@ internal class BoardViewport(private val scope: CoroutineScope) {
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium,
             visibilityThreshold = .005f
-        )
+        ),
+        onFinished: () -> Unit = {}
     ) {
         stopAnimation()
         val startScale = scale
@@ -246,6 +308,8 @@ internal class BoardViewport(private val scope: CoroutineScope) {
                 applyTransform(geometry, scale, startOffset + (endOffset - startOffset) * fraction)
             }
             applyTransform(geometry, targetScale, endOffset)
+            onFinished()
+            savedCamera()?.let(onCameraSettled)
         }
     }
 
@@ -259,18 +323,24 @@ internal class BoardViewport(private val scope: CoroutineScope) {
     }
 
     companion object {
-        fun saver(scope: CoroutineScope) = listSaver<BoardViewport, Float>(
+        fun saver(scope: CoroutineScope, onCameraSettled: (BoardCamera) -> Unit) = listSaver<BoardViewport, Float>(
             save = { viewport ->
-                val savedTransform = if (viewport.isFittingAfterLoss) {
+                val savedTransform = if (viewport.isFittingAfterRoundEnd) {
                     BoardTransform(scale = viewport.scale.coerceIn(MIN_RESTING_SCALE, STARTING_SCALE))
                 } else viewport.transform.copy(scale = viewport.scale.coerceAtLeast(MIN_RESTING_SCALE))
-                listOf(savedTransform.scale, savedTransform.panFraction.x, savedTransform.panFraction.y,
-                    if (viewport.openingFocus == OpeningFocus.READY) 0f else 1f)
+                buildList {
+                    add(savedTransform.scale)
+                    add(savedTransform.panFraction.x)
+                    add(savedTransform.panFraction.y)
+                    add(if (viewport.openingFocus == OpeningFocus.READY) 0f else 1f)
+                    viewport.resumeTarget?.let { addAll(listOf(it.scale, it.boardX, it.boardY)) }
+                }
             },
             restore = { values ->
-                BoardViewport(scope).apply {
+                BoardViewport(scope, onCameraSettled).apply {
                     transform = BoardTransform(values[0], Offset(values[1], values[2]))
                     if (values.getOrNull(3) == 1f) openingFocus = OpeningFocus.HANDLED
+                    if (values.size >= 7) resumeTarget = BoardCamera(values[4], values[5], values[6])
                 }
             }
         )
@@ -278,16 +348,18 @@ internal class BoardViewport(private val scope: CoroutineScope) {
 }
 
 @Composable
-internal fun rememberBoardViewport(): BoardViewport {
+internal fun rememberBoardViewport(onCameraSettled: (BoardCamera) -> Unit): BoardViewport {
     val scope = rememberCoroutineScope()
-    return rememberSaveable(saver = BoardViewport.saver(scope)) { BoardViewport(scope) }
+    val currentCallback by rememberUpdatedState(onCameraSettled)
+    val callback: (BoardCamera) -> Unit = { currentCallback(it) }
+    return rememberSaveable(saver = BoardViewport.saver(scope, callback)) { BoardViewport(scope, callback) }
 }
 
-internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeometry): Modifier =
-    pointerInput(viewport, geometry) {
+internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeometry, canNavigate: Boolean): Modifier =
+    pointerInput(viewport, geometry, canNavigate) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            viewport.interruptCamera()
+            viewport.onTouchDown()
             var transforming = false
             try {
                 do {
@@ -295,10 +367,13 @@ internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeom
                     val multiple = event.changes.count { it.pressed || it.previousPressed } > 1
                     val first = event.changes.firstOrNull { it.id == down.id }
                     val moved = first != null && (first.position - down.position).getDistance() > viewConfiguration.touchSlop
-                    transforming = transforming || multiple || moved
+                    if (!transforming && (multiple || moved)) {
+                        if (canNavigate) viewport.interruptCamera()
+                        transforming = true
+                    }
                     if (transforming) {
                         val focus = event.calculateCentroid(useCurrent = false)
-                        if (focus.isSpecified) {
+                        if (canNavigate && focus.isSpecified) {
                             viewport.gesture(geometry, focus, event.calculatePan(), event.calculateZoom())
                         }
                         // Intercept before a cell can treat the movement or second contact as a tap.
@@ -306,7 +381,7 @@ internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeom
                     }
                 } while (event.changes.any { it.pressed })
             } finally {
-                viewport.releaseZoom()
+                if (canNavigate) viewport.releaseZoom()
             }
         }
     }

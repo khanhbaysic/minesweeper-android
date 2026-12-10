@@ -22,11 +22,15 @@ The screen SHALL support tap to reveal and long press to toggle a flag. Flag mod
 - **THEN** the gesture does not reveal a cell, toggle a flag, open neighbors, or start the timer on a ready board.
 
 ### Requirement: Board size and navigation
-The board SHALL start centered at 80% of its fitted size, with all rows and columns visible. Players SHALL be able to pan in any direction at every zoom level, including past all four board edges to reveal the surrounding space. Pan limits SHALL keep part of the board in reach. The board SHALL draw across the full window under the fixed controls. Players SHALL be able to pinch to zoom or use Zoom in, Zoom out, and Fit board from the three-dot menu.
+The board SHALL start centered at 80% of its fitted size, with all rows and columns visible. After the first reveal, players SHALL be able to pan in any direction at every zoom level, including past all four board edges to reveal the surrounding space. Pan limits SHALL keep part of the board in reach. The board SHALL draw across the full window under the fixed controls. Players SHALL be able to pinch to zoom or use Zoom in, Zoom out, and Fit board from the three-dot menu.
 
 #### Scenario: Start a new round
 - **WHEN** a fresh round opens at any difficulty, including from a result screen or after confirmation from a zoomed round
 - **THEN** all cells are visible before the first reveal, with the board centered and no panning needed to see its edges.
+
+#### Scenario: View the empty board
+- **WHEN** a new board has finished entering and contains no reveals or flags
+- **THEN** the localized Tap to begin prompt fades in over the center cells at a size proportional to the board width. It fades out when a cell is revealed or flagged. Drag, pinch, and menu zoom leave the starting view fixed until the first successful reveal.
 
 #### Scenario: Drag past a board edge
 - **WHEN** a player drags toward any edge from empty space or over cells, at either a fitted or enlarged zoom
@@ -71,15 +75,27 @@ The app SHALL request confirmation before replacing an in-progress round, whethe
 - **THEN** a fresh Hard board appears fitted to the viewport with zero elapsed time and reveal mode selected.
 
 ### Requirement: Result and board review
-A won board SHALL display a win panel with the completed round's difficulty and recent match results, followed by a Close button. Close SHALL replace the panel with the difficulty selector and New Game. A lost board SHALL fade in the difficulty selector and New Game after the mine reveal and zoom-out. The loss layout SHALL reserve the controls' space while they are hidden so the board does not shift when they appear. Both outcomes SHALL keep the finished board available for read-only inspection.
+The result panels SHALL have translucent backgrounds and keep the finished board available for inspection. Close SHALL morph the win panel into the difficulty selector and New Game. A loss SHALL morph the reveal and flag selector directly into the replay panel after the mine reveal and zoom-out. The replay panel SHALL occupy reserved space.
+
+#### Scenario: Celebrate a win
+- **WHEN** the player wins the round
+- **THEN** the camera settles on the full board. You Win! fades in over the board at screen center for one second. The reveal and flag selector then morphs into recent matches as the centered title fades out and moves to the top center of the panel.
 
 #### Scenario: Close the win results
 - **WHEN** a player wins and then selects Close under the recent matches
-- **THEN** the result list disappears, the selector starts at the completed round's difficulty, and New Game starts a fresh round at the currently selected difficulty.
+- **THEN** the matches panel changes size and position into the replay controls over about half a second, and New Game starts a fresh round at the selected difficulty.
 
 #### Scenario: Inspect a loss
 - **WHEN** a mine is opened and the loss reveal finishes
-- **THEN** all mines are visible, the detonated mine is red, incorrect flags are marked, and the next-round controls appear in their reserved space without shifting the board.
+- **THEN** all mines are visible, the detonated mine is red, incorrect flags are marked, and the reveal and flag selector morphs into the replay controls without shifting the board.
+
+#### Scenario: Pan the finished board behind the controls
+- **WHEN** a player pans the board under the difficulty selector and New Game after a loss or after closing the win results
+- **THEN** the board is visible through the shared background and both controls remain readable and usable.
+
+#### Scenario: Show results with motion disabled
+- **WHEN** a round ends or the player closes recent matches with Android animations disabled
+- **THEN** the next panel appears in its final position without movement. The victory announcement still displays for one second before recent matches appear.
 
 #### Scenario: Reach the next-round controls in portrait
 - **WHEN** the loss reveal has finished or the player has closed the win results and the portrait viewport has extra vertical space
@@ -193,9 +209,20 @@ Tapping a playable cell SHALL give it a brief press-and-release animation withou
 - **WHEN** a touch on a cell turns into a board gesture
 - **THEN** the press feedback clears, the tile settles, and the gesture neither activates a cell nor animates it as a completed tap.
 
+#### Scenario: Place a flag
+- **WHEN** the player adds a flag by long-pressing a covered cell or tapping it in flag mode
+- **THEN** the flagged tile and its symbol grow from the center with the same duration and easing as a single revealed cell. With system animations disabled, the flag appears at its final size immediately.
+
 #### Scenario: Play with animations disabled
 - **WHEN** a player taps a cell with system animations disabled
 - **THEN** the normal cell action still takes effect immediately, with no press motion.
+
+### Requirement: New board entrance
+Starting a new round SHALL animate covered cells from small to full size in a wave from the bottom-left corner. Cell actions SHALL become available when the wave finishes. Resumed rounds SHALL keep the existing board visible. With Android animations disabled, a new board SHALL appear at its final size with cell actions available immediately.
+
+#### Scenario: Start a new game
+- **WHEN** the player selects New Game at any difficulty
+- **THEN** the bottom-left cell grows into place first. Other cells grow in order of distance from that corner, with the top-right cell settling last after roughly eight tenths of a second.
 
 ### Requirement: Safe-cell reveal animation
 Newly opened safe cells and their clues SHALL quickly grow from the center of each tile to their final size. Multi-cell reveals SHALL stagger outward from the tapped cell, with a slower wave on the first successful reveal of a round. The animation SHALL honor Android's animation setting.

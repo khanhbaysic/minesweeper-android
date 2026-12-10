@@ -23,11 +23,15 @@ internal class RevealWave private constructor(
         private const val OPENING_MILLIS_PER_TILE = 48f
         private const val MAX_LOSS_TRAVEL_MILLIS = 1100f
         const val POP_MILLIS = 120
+        const val ENTRANCE_MILLIS = 780
         val popEasing = LinearOutSlowInEasing
 
         fun forSafeReveal(origin: Int, columns: Int, isFirst: Boolean): RevealWave =
             if (isFirst) RevealWave(origin, columns, OPENING_MILLIS_PER_TILE, 450f)
             else RevealWave(origin, columns, 22f, 140f)
+
+        fun entranceRadius(width: Float, height: Float, elapsedMillis: Float): Float =
+            hypot(width, height) * (elapsedMillis / ENTRANCE_MILLIS).coerceIn(0f, 1f)
 
         fun forLoss(origin: Int, rows: Int, columns: Int): RevealWave {
             val row = origin / columns

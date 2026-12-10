@@ -1,12 +1,18 @@
 package com.example.minesweeper.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.example.minesweeper.game.*
 import org.json.JSONArray
 import org.json.JSONObject
 
 data class Record(val played: Int = 0, val won: Int = 0, val bestSeconds: Int? = null)
-data class SavedGame(val game: GameState, val seconds: Int)
+/** A zoom relative to fit and a normalized board point measured from the board center. */
+data class BoardCamera(val scale: Float, val boardX: Float, val boardY: Float)
+
+data class SavedGame(val game: GameState, val seconds: Int, val camera: BoardCamera?, val flagMode: Boolean)
+
+private const val FLAG_MODE_KEY = "flag_mode"
 
 /** One atomic preference edit stores the board and its result, preventing duplicate records. */
 class GameStore(context: Context) {
@@ -65,7 +71,9 @@ class GameStore(context: Context) {
         game: GameState,
         seconds: Int,
         records: Map<Difficulty, Record>,
-        recentMatches: Map<Difficulty, List<MatchResult>>
+        recentMatches: Map<Difficulty, List<MatchResult>>,
+        camera: BoardCamera?,
+        flagMode: Boolean
     ) {
         val cells = JSONArray()
         game.cells.forEach { cell ->
@@ -87,6 +95,8 @@ class GameStore(context: Context) {
         preferences.edit().apply {
             putString("game", json.toString())
             putString("match_history", history.toString())
+            putBoolean(FLAG_MODE_KEY, flagMode)
+            writeCamera(camera)
             records.forEach { (difficulty, record) ->
                 putInt("${difficulty.name}_played", record.played)
                 putInt("${difficulty.name}_won", record.won)
@@ -94,6 +104,34 @@ class GameStore(context: Context) {
             }
         }.apply()
     }
+
+    fun saveCamera(camera: BoardCamera) {
+        preferences.edit().writeCamera(camera).apply()
+    }
+
+    fun saveFlagMode(enabled: Boolean) {
+        preferences.edit().putBoolean(FLAG_MODE_KEY, enabled).apply()
+    }
+
+    private fun SharedPreferences.Editor.writeCamera(camera: BoardCamera?) = apply {
+        if (camera == null) {
+            remove("camera_scale")
+            remove("camera_board_x")
+            remove("camera_board_y")
+        } else {
+            putFloat("camera_scale", camera.scale)
+            putFloat("camera_board_x", camera.boardX)
+            putFloat("camera_board_y", camera.boardY)
+        }
+    }
+
+    private fun loadCamera(): BoardCamera? = runCatching {
+        BoardCamera(
+            preferences.getFloat("camera_scale", Float.NaN),
+            preferences.getFloat("camera_board_x", Float.NaN),
+            preferences.getFloat("camera_board_y", Float.NaN)
+        ).takeIf { it.scale.isFinite() && it.scale > 0f && it.boardX.isFinite() && it.boardY.isFinite() }
+    }.getOrNull()
 
     fun load(): SavedGame? = runCatching {
         val json = JSONObject(preferences.getString("game", null) ?: return null)
@@ -104,7 +142,11 @@ class GameStore(context: Context) {
             val cell = array.getJSONObject(i)
             Cell(cell.getBoolean("mine"), cell.getInt("adjacent"), cell.getBoolean("revealed"), cell.getBoolean("flagged"))
         }
-        SavedGame(GameState(difficulty, cells, GameStatus.valueOf(json.getString("status")), json.getInt("exploded")),
-            json.getInt("seconds").coerceAtLeast(0))
+        SavedGame(
+            GameState(difficulty, cells, GameStatus.valueOf(json.getString("status")), json.getInt("exploded")),
+            json.getInt("seconds").coerceAtLeast(0),
+            loadCamera(),
+            runCatching { preferences.getBoolean(FLAG_MODE_KEY, false) }.getOrDefault(false)
+        )
     }.getOrNull()
 }

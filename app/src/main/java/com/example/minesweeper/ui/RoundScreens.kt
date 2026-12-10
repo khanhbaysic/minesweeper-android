@@ -5,7 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +49,7 @@ import com.example.minesweeper.R
 import com.example.minesweeper.data.AppLanguage
 import com.example.minesweeper.data.MatchResult
 import com.example.minesweeper.game.Difficulty
+import com.example.minesweeper.ui.theme.LocalPalette
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,18 +60,29 @@ internal fun StartScreen(
     onDifficultyChange: (Difficulty) -> Unit,
     onNewGame: () -> Unit,
     onResume: (() -> Unit)?,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalPalette.current.value
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val icon: @Composable () -> Unit = {
-            Image(
+            Icon(
                 painterResource(R.drawable.ic_mine), null,
                 Modifier.size(128.dp).clip(RoundedCornerShape(30.dp))
-                    .background(colorResource(R.color.minesweeper_icon_background))
+                    .background(palette.accent),
+                tint = palette.onAccent
             )
         }
         val controls: @Composable () -> Unit = {
-            NextRoundActions(difficulty, onDifficultyChange, onNewGame, onResume = onResume)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NextRoundActions(difficulty, onDifficultyChange, onNewGame, onResume = onResume)
+                IconButton(onClick = onSettings) {
+                    Icon(painterResource(R.drawable.symbol_settings), stringResource(R.string.settings))
+                }
+            }
         }
         if (maxWidth >= 520.dp && maxWidth > maxHeight * 1.25f) {
             Row(
@@ -108,7 +121,11 @@ internal fun NextRoundActions(
             Text(stringResource(R.string.new_game))
         }
         if (onResume != null) {
-            OutlinedButton(onClick = onResume, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            OutlinedButton(
+                onClick = onResume,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+            ) {
                 Text(stringResource(R.string.resume_round))
             }
         }
@@ -170,16 +187,31 @@ internal fun WinResults(
     matches: List<MatchResult>,
     language: AppLanguage,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier
 ) {
     val formatter = remember(language) {
         DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag(language.tag))
     }
-    Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    val difficultyLabel = stringResource(difficulty.label)
+    val palette = LocalPalette.current.value
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = palette.panelBackground,
+        contentColor = palette.text,
+        border = BorderStroke(1.dp, colors.outlineVariant)
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.result_won), style = MaterialTheme.typography.headlineSmall)
             Text(
-                stringResource(R.string.round_summary, stringResource(difficulty.label), stringResource(R.string.recent_matches)),
+                stringResource(R.string.result_won),
+                modifier = Modifier.align(Alignment.CenterHorizontally).then(titleModifier),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                stringResource(R.string.recent_matches),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -188,10 +220,9 @@ internal fun WinResults(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 matches.forEachIndexed { index, match ->
-                    val colors = MaterialTheme.colorScheme
                     Surface(
-                        color = if (index == 0) colors.primaryContainer else colors.surfaceContainer,
-                        contentColor = if (index == 0) colors.onPrimaryContainer else colors.onSurface,
+                        color = if (index == 0) palette.accent else Color.Transparent,
+                        contentColor = if (index == 0) palette.onAccent else palette.text,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
@@ -199,13 +230,13 @@ internal fun WinResults(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                stringResource(
-                                    R.string.round_summary, stringResource(match.outcome.label),
-                                    formatter.format(Date(match.completedAtMillis))
-                                ),
-                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.round_summary, difficultyLabel, stringResource(match.outcome.label)),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(formatter.format(Date(match.completedAtMillis)), style = MaterialTheme.typography.bodySmall)
+                            }
                             Text(formatTime(match.seconds), fontFamily = FontFamily.Monospace)
                         }
                     }
