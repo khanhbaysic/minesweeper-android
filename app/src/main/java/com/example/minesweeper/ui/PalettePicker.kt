@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -62,7 +63,9 @@ internal fun PaletteButton(
     val expansion = stringResource(if (expanded) R.string.themes_expanded else R.string.themes_collapsed)
     IconButton(
         onClick = onToggle,
-        modifier = modifier.size(paletteTargetSize).semantics { stateDescription = expansion }
+        modifier = modifier.size(paletteTargetSize)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .semantics { stateDescription = expansion }
     ) {
         Icon(painterResource(R.drawable.symbol_palette), stringResource(R.string.themes))
     }

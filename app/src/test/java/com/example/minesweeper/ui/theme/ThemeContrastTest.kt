@@ -57,6 +57,18 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun settingsTitlesUseTheAccentAtReadableContrast() {
+        for (palette in ThemePalettes.values) {
+            assertContrast(palette.settingsTitleColor, palette.background)
+            if (contrastRatio(palette.accent, palette.background) >= 4.5f) {
+                assertEquals(palette.accent, palette.settingsTitleColor)
+            } else {
+                assertTrue(palette.settingsTitleColor != palette.text)
+            }
+        }
+    }
+
+    @Test
     fun systemResolvesToTheOriginalThemesAndManualThemesStayFixed() {
         assertEquals(ThemeMode.entries.toSet() - ThemeMode.SYSTEM, ThemePalettes.keys)
         assertEquals(ThemeMode.LIGHT, ThemeMode.SYSTEM.resolved(systemDark = false))

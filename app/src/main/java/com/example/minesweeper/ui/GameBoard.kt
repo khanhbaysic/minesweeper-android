@@ -182,7 +182,7 @@ internal fun GameBoard(
                     Modifier.graphicsLayer {
                         scaleX = viewport.scale
                         scaleY = viewport.scale
-                        val offset = geometry.centerOffset + viewport.offset(geometry)
+                        val offset = viewport.boardCenterOffset(geometry)
                         translationX = offset.x
                         translationY = offset.y
                         clip = true

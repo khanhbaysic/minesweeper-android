@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.example.minesweeper.data.ThemeMode
 
@@ -37,6 +38,24 @@ internal data class MinesweeperPalette(
 ) {
     val panelBackground: Color get() = background.copy(alpha = .88f)
     val victoryOutline: Color? = background.takeIf { contrastRatio(text, accent) < 3f }
+    val settingsTitleColor: Color
+        get() {
+            val minimumContrast = 4.5f
+            if (contrastRatio(accent, background) >= minimumContrast) return accent
+
+            val neutral = if (prefersLightInk(background)) Color.White else Color.Black
+            var low = 0f
+            var high = 1f
+            repeat(8) {
+                val blend = (low + high) / 2f
+                if (contrastRatio(lerp(accent, neutral, blend), background) >= minimumContrast) {
+                    high = blend
+                } else {
+                    low = blend
+                }
+            }
+            return lerp(accent, neutral, high)
+        }
 }
 
 internal data class BoardMarkColors(

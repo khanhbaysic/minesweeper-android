@@ -60,7 +60,7 @@ internal fun StartScreen(
     onDifficultyChange: (Difficulty) -> Unit,
     onNewGame: () -> Unit,
     onResume: (() -> Unit)?,
-    onSettings: () -> Unit,
+    settingsGear: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalPalette.current.value
@@ -79,9 +79,7 @@ internal fun StartScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NextRoundActions(difficulty, onDifficultyChange, onNewGame, onResume = onResume)
-                IconButton(onClick = onSettings) {
-                    Icon(painterResource(R.drawable.symbol_settings), stringResource(R.string.settings))
-                }
+                settingsGear()
             }
         }
         if (maxWidth >= 520.dp && maxWidth > maxHeight * 1.25f) {

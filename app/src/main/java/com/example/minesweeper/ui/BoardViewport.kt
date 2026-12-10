@@ -199,6 +199,9 @@ internal class BoardViewport(
         return Offset(fraction.x * limit.x, fraction.y * limit.y)
     }
 
+    fun boardCenterOffset(geometry: BoardGeometry? = this.geometry): Offset =
+        geometry?.let { it.centerOffset + offset(it) } ?: Offset.Zero
+
     fun gesture(geometry: BoardGeometry, focus: Offset, pan: Offset, factor: Float) {
         val newScale = geometry.scaleForPinch(scale, factor)
         val zoomedOffset = geometry.offsetForZoom(offset(geometry), scale, newScale, focus)

@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- The body and spokes wind in the same direction so their overlaps stay solid. -->
+    <group
+        android:name="shadow"
+        android:translateX="2.5"
+        android:translateY="2.5">
+        <path
+            android:fillColor="#A6A6A6"
+            android:pathData="M22,7h4v7h-4zM22,34h4v7h-4zM7,22h7v4h-7zM34,22h7v4h-7zM11,14l3,-3l5,5l-3,3zM29,32l3,-3l5,5l-3,3zM29,16l5,-5l3,3l-5,5zM11,34l5,-5l3,3l-5,5zM24,13a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    </group>
+    <path
+        android:fillColor="#000000"
+        android:pathData="M22,7h4v7h-4zM22,34h4v7h-4zM7,22h7v4h-7zM34,22h7v4h-7zM11,14l3,-3l5,5l-3,3zM29,32l3,-3l5,5l-3,3zM29,16l5,-5l3,3l-5,5zM11,34l5,-5l3,3l-5,5zM24,13a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M19,18a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z" />
+</vector>

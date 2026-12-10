@@ -24,7 +24,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,32 +32,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +71,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -89,7 +84,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -107,6 +104,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -115,7 +113,6 @@ import com.example.minesweeper.GameUiState
 import com.example.minesweeper.R
 import com.example.minesweeper.data.AppLanguage
 import com.example.minesweeper.data.BoardCamera
-import com.example.minesweeper.data.Record
 import com.example.minesweeper.data.ThemeMode
 import com.example.minesweeper.game.Difficulty
 import com.example.minesweeper.game.GameStatus
@@ -129,9 +126,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import java.util.Locale
 
-private enum class Panel { SETTINGS, LANGUAGE, HELP, STATISTICS }
+internal enum class Panel { SETTINGS, LANGUAGE, HELP, STATISTICS }
 private enum class RoundControls { MODE, HISTORY, REPLAY }
 private object RoundControlsBounds
 private object VictoryTitleBounds
@@ -177,6 +175,12 @@ fun MinesweeperApp(
 ) {
     val game = state.game
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    val settingsTransition = updateTransition(panel, label = "Settings page")
+    val settingsVisible = panel != null || settingsTransition.currentState != null || settingsTransition.isRunning
+    var gearCenter by remember { mutableStateOf(Offset.Unspecified) }
+    val gearFocus = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
+    var restoreGearFocus by remember { mutableStateOf(false) }
     var paletteExpanded by rememberSaveable(state.boardOpen) { mutableStateOf(false) }
     var pendingDifficulty by rememberSaveable { mutableStateOf<Difficulty?>(null) }
     var closedWin by rememberSaveable(state.roundId) { mutableStateOf(false) }
@@ -215,21 +219,32 @@ fun MinesweeperApp(
     fun requestGame(difficulty: Difficulty) {
         if (game.status == GameStatus.PLAYING) pendingDifficulty = difficulty else onNewGame(difficulty)
     }
-    val dismissPanel = { panel = null }
-    val returnToSettings = { panel = Panel.SETTINGS }
+    val dismissSettings = {
+        panel = when (panel) {
+            null, Panel.SETTINGS -> null
+            else -> Panel.SETTINGS
+        }
+    }
+    LaunchedEffect(settingsVisible) {
+        if (!settingsVisible && restoreGearFocus) {
+            restoreGearFocus = false
+            gearFocus.requestFocus()
+        }
+    }
     val goHome = {
         saveCamera()
         viewport.interruptCamera()
         onHome()
     }
-    BackHandler((state.boardOpen || paletteExpanded) && panel == null && pendingDifficulty == null) {
+    BackHandler((state.boardOpen || paletteExpanded) && !settingsVisible && pendingDifficulty == null) {
         if (paletteExpanded) paletteExpanded = false else goHome()
     }
+    BackHandler(settingsVisible, onBack = dismissSettings)
 
     ProvideAnimatedPalette(state.themeMode, onThemeBackgroundChanged) {
         val palette = LocalPalette.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(palette.value.background) }) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
+            Box(Modifier.fillMaxSize().screenInput(!settingsVisible).graphicsLayer {
                 translationX = shakeOffset.value.dp.toPx()
             }) {
                 screenTransition.AnimatedContent(
@@ -261,9 +276,17 @@ fun MinesweeperApp(
                                         onResume()
                                     }
                                 } else null,
-                                onSettings = {
-                                    paletteExpanded = false
-                                    panel = Panel.SETTINGS
+                                settingsGear = {
+                                    SettingsGear(
+                                        visible = !settingsVisible,
+                                        onCenterChanged = { gearCenter = it },
+                                        onClick = {
+                                            restoreGearFocus = inputMode.inputMode == InputMode.Keyboard
+                                            paletteExpanded = false
+                                            panel = Panel.SETTINGS
+                                        },
+                                        modifier = Modifier.focusRequester(gearFocus)
+                                    )
                                 },
                                 modifier = placement
                                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -300,30 +323,23 @@ fun MinesweeperApp(
                     )
                 }
             }
+            if (!state.boardOpen || settingsVisible) PaletteMaterialTheme {
+                SettingsMenu(
+                    transition = settingsTransition,
+                    visible = settingsVisible,
+                    gearCenter = gearCenter,
+                    state = state,
+                    onSelectPage = { panel = it },
+                    onSelectLanguage = {
+                        panel = Panel.SETTINGS
+                        onLanguageSelected(it)
+                    },
+                    onDismiss = dismissSettings
+                )
+            }
         }
 
-        if (panel != null || pendingDifficulty != null) PaletteMaterialTheme {
-            when (panel) {
-                Panel.SETTINGS -> SettingsDialog(dismissPanel) { panel = it }
-                Panel.LANGUAGE -> ChoiceDialog(
-                    title = stringResource(R.string.language),
-                    options = AppLanguage.entries,
-                    selected = state.language,
-                    label = {
-                        stringResource(
-                            if (it == AppLanguage.ENGLISH) R.string.language_english
-                            else R.string.language_vietnamese
-                        )
-                    },
-                    onDismiss = returnToSettings,
-                    onSelect = onLanguageSelected
-                )
-
-                Panel.HELP -> HelpDialog(returnToSettings)
-                Panel.STATISTICS -> StatisticsDialog(state, returnToSettings)
-                null -> Unit
-            }
-
+        if (pendingDifficulty != null) PaletteMaterialTheme {
             pendingDifficulty?.let { difficulty ->
                 val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                 AlertDialog(
@@ -351,7 +367,7 @@ private fun screenFade() =
     fadeIn(tween(SCREEN_FADE_IN_MILLIS, delayMillis = SCREEN_FADE_OUT_MILLIS)) togetherWith
         fadeOut(tween(SCREEN_FADE_OUT_MILLIS))
 
-private fun Modifier.screenInput(active: Boolean): Modifier = if (active) this else {
+internal fun Modifier.screenInput(active: Boolean): Modifier = if (active) this else {
     focusProperties { canFocus = false }
         .clearAndSetSemantics { hideFromAccessibility() }
         .pointerInput(Unit) {
@@ -475,12 +491,11 @@ private fun RoundBoard(
             )
         }
         PaletteMaterialTheme {
-            SharedTransitionLayout(
-                Modifier.matchParentSize().padding(top = topMargin, bottom = bottomMargin, start = leftMargin, end = rightMargin)
-            ) {
+            SharedTransitionLayout(Modifier.matchParentSize()) {
                 AnimatedContent(
                     targetState = controls,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize()
+                        .padding(top = topMargin, bottom = bottomMargin, start = leftMargin, end = rightMargin),
                     transitionSpec = {
                         (fadeIn(tween(300, delayMillis = 75)) togetherWith fadeOut(tween(225))).using(null)
                     },
@@ -539,7 +554,10 @@ private fun RoundBoard(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     AnimatedVisibility(
                         visible = showVictoryTitle,
-                        modifier = Modifier.offset(y = (bottomMargin - topMargin) / 2),
+                        modifier = Modifier.absoluteOffset {
+                            val offset = viewport.boardCenterOffset()
+                            IntOffset(offset.x.roundToInt(), offset.y.roundToInt())
+                        },
                         enter = fadeIn(tween(500)),
                         exit = fadeOut(tween(240))
                     ) {
@@ -741,110 +759,6 @@ private fun ModeButton(
         contentAlignment = Alignment.Center
     ) {
         icon(if (enabled) foreground else foreground.copy(alpha = .55f))
-    }
-}
-
-@Composable
-private fun <T> ChoiceDialog(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onDismiss: () -> Unit,
-    onSelect: (T) -> Unit
-) {
-    InformationDialog(title, onDismiss) {
-        val radioColors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface)
-        Column(Modifier.selectableGroup()) {
-            options.forEach { option ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(
-                        selected = option == selected,
-                        role = Role.RadioButton,
-                        onClick = { onDismiss(); onSelect(option) }
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected = option == selected, onClick = null, colors = radioColors)
-                    Text(label(option), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun InformationDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { content() } },
-        confirmButton = { TextButton(onClick = onDismiss, colors = actionColors) { Text(stringResource(R.string.close)) } }
-    )
-}
-
-@Composable
-private fun SettingsDialog(onDismiss: () -> Unit, onSelect: (Panel) -> Unit) {
-    InformationDialog(stringResource(R.string.settings), onDismiss) {
-        listOf(
-            Panel.LANGUAGE to R.string.language,
-            Panel.HELP to R.string.how_to_play,
-            Panel.STATISTICS to R.string.statistics
-        ).forEach { (panel, label) ->
-            ListItem(
-                headlineContent = { Text(stringResource(label)) },
-                modifier = Modifier.clickable(role = Role.Button) { onSelect(panel) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun HelpDialog(onDismiss: () -> Unit) {
-    InformationDialog(stringResource(R.string.help_title, stringResource(R.string.app_name)), onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.help_goal))
-            Text(stringResource(R.string.help_clues))
-            Text(stringResource(R.string.help_flags))
-            Text(stringResource(R.string.help_chord))
-            Text(stringResource(R.string.help_zoom))
-            Text(stringResource(R.string.help_resume))
-        }
-    }
-}
-
-@Composable
-private fun StatisticsDialog(state: GameUiState, onDismiss: () -> Unit) {
-    val game = state.game
-    InformationDialog(stringResource(R.string.statistics), onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text(
-                    stringResource(
-                        R.string.round_summary, stringResource(game.difficulty.label),
-                        stringResource(game.status.label)
-                    ),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(pluralStringResource(R.plurals.safe_progress, game.safeCount, game.revealedSafe, game.safeCount))
-            }
-            HorizontalDivider()
-            Difficulty.entries.forEach { difficulty ->
-                val record = state.records[difficulty] ?: Record()
-                Column {
-                    Text(
-                        stringResource(difficulty.label),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(stringResource(R.string.record_counts, record.played, record.won))
-                    val bestTime = record.bestSeconds?.let(::formatTime) ?: stringResource(R.string.no_record)
-                    Text(stringResource(R.string.record_time, bestTime))
-                }
-            }
-            Text(stringResource(R.string.record_explanation), style = MaterialTheme.typography.bodySmall)
-        }
     }
 }
 
