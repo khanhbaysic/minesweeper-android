@@ -1,8 +1,10 @@
 package com.example.minesweeper.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,12 +27,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.example.minesweeper.data.BoardCamera
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.math.sqrt
 
 internal const val STARTING_SCALE = .8f
@@ -38,7 +45,12 @@ internal const val MIN_RESTING_SCALE = .7f
 internal const val MIN_ELASTIC_SCALE = .6f
 private const val MIN_PINCH_SCALE = .14f
 private const val PAN_MARGIN_FRACTION = .35f
+private const val PAN_STRETCH_FRACTION = .20f
+private const val PAN_VISIBLE_FRACTION = .10f
+private const val EDGE_RETURN_MILLIS = 420
 private const val FOCUS_MILLIS = 450
+private const val FLING_RELEASE_PAUSE_MILLIS = 70L
+private val flingDecay = exponentialDecay<Float>(frictionMultiplier = 1.5f, absVelocityThreshold = 20f)
 
 internal data class BoardFocus(val scale: Float, val offset: Offset)
 
@@ -71,9 +83,65 @@ internal data class BoardGeometry(
         (board.height * scale - fitArea.height).coerceAtLeast(0f) / 2f + fitArea.height * PAN_MARGIN_FRACTION
     )
 
-    fun clamp(offset: Offset, scale: Float): Offset {
-        val limit = panLimit(scale)
+    fun clamp(offset: Offset, scale: Float, allowStretch: Boolean = false): Offset {
+        val restingLimit = panLimit(scale)
+        val limit = if (allowStretch) restingLimit + panStretch(scale, restingLimit) else restingLimit
         return Offset(offset.x.coerceIn(-limit.x, limit.x), offset.y.coerceIn(-limit.y, limit.y))
+    }
+
+    fun panForDrag(current: Offset, delta: Offset, scale: Float): Offset {
+        val limit = panLimit(scale)
+        val stretch = panStretch(scale, limit)
+        return Offset(
+            resistDrag(current.x, delta.x, limit.x, stretch.x),
+            resistDrag(current.y, delta.y, limit.y, stretch.y)
+        )
+    }
+
+    // Measure along the fling's direction so a diagonal stops at the first wall it touches.
+    fun flingDistanceToWall(current: Offset, direction: Offset, scale: Float): Float {
+        val limit = panLimit(scale)
+        val stretch = panStretch(scale, limit)
+        return minOf(
+            distanceToWall(current.x, direction.x, limit.x, stretch.x),
+            distanceToWall(current.y, direction.y, limit.y, stretch.y)
+        )
+    }
+
+    private fun distanceToWall(current: Float, direction: Float, limit: Float, stretch: Float): Float {
+        if (direction == 0f) return Float.POSITIVE_INFINITY
+        val hardLimit = limit + 2f * stretch
+        return ((hardLimit - direction.sign * unresistedPan(current, limit, stretch)) / abs(direction))
+            .coerceAtLeast(0f)
+    }
+
+    private fun panStretch(scale: Float, limit: Offset): Offset = Offset(
+        stretchForAxis(fitArea.width, board.width * scale, limit.x),
+        stretchForAxis(fitArea.height, board.height * scale, limit.y)
+    )
+
+    private fun stretchForAxis(areaSize: Int, boardSize: Float, restingLimit: Float): Float {
+        // Keep a visible strip even when the board is narrow relative to the play area.
+        val visibleStrip = minOf(areaSize.toFloat(), boardSize) * PAN_VISIBLE_FRACTION
+        val lastReachableOffset = (areaSize + boardSize) / 2f - visibleStrip
+        return minOf(areaSize * PAN_STRETCH_FRACTION, lastReachableOffset - restingLimit).coerceAtLeast(0f)
+    }
+
+    private fun resistDrag(current: Float, delta: Float, limit: Float, stretch: Float): Float {
+        if (stretch == 0f) return (current + delta).coerceIn(-limit, limit)
+
+        val target = unresistedPan(current, limit, stretch) + delta
+        if (abs(target) <= limit) return target
+        val remaining = 1f - ((abs(target) - limit) / (2f * stretch)).coerceAtMost(1f)
+        return target.sign * (limit + stretch * (1f - remaining * remaining))
+    }
+
+    private fun unresistedPan(current: Float, limit: Float, stretch: Float): Float {
+        // Undo the resistance first so splitting a drag into more events does not add resistance.
+        val fromEdge = (abs(current) - limit).coerceIn(0f, stretch)
+        return if (fromEdge == 0f) current else {
+            current.sign * (limit + 2f * stretch * (1f - sqrt(1f - fromEdge / stretch)))
+        }
     }
 
     fun captureCamera(scale: Float, offset: Offset): BoardCamera = BoardCamera(
@@ -160,10 +228,11 @@ internal class BoardViewport(
         if (geometry == value) return
         stopAnimation()
         geometry = value
-        when {
-            scale > value.maxScale -> transform = transform.copy(scale = value.maxScale)
-            scale < MIN_RESTING_SCALE && !isFittingAfterRoundEnd -> transform = transform.copy(scale = MIN_RESTING_SCALE)
-        }
+        val minScale = if (isFittingAfterRoundEnd) MIN_ELASTIC_SCALE else MIN_RESTING_SCALE
+        transform = transform.copy(
+            scale = scale.coerceIn(minScale, value.maxScale),
+            panFraction = restingPanFraction(transform.panFraction)
+        )
         if (animationsDisabled) resumeCamera(value)
     }
 
@@ -199,13 +268,24 @@ internal class BoardViewport(
         return Offset(fraction.x * limit.x, fraction.y * limit.y)
     }
 
+    fun restingOffset(geometry: BoardGeometry): Offset = geometry.clamp(offset(geometry), scale)
+
     fun boardCenterOffset(geometry: BoardGeometry? = this.geometry): Offset =
         geometry?.let { it.centerOffset + offset(it) } ?: Offset.Zero
 
     fun gesture(geometry: BoardGeometry, focus: Offset, pan: Offset, factor: Float) {
         val newScale = geometry.scaleForPinch(scale, factor)
         val zoomedOffset = geometry.offsetForZoom(offset(geometry), scale, newScale, focus)
-        applyTransform(geometry, newScale, zoomedOffset + pan)
+        applyTransform(geometry, newScale, geometry.panForDrag(zoomedOffset, pan, newScale))
+    }
+
+    fun scrollBy(geometry: BoardGeometry, pan: Offset): Boolean {
+        interruptCamera()
+        val start = restingOffset(geometry)
+        val target = geometry.clamp(start + pan, scale)
+        applyTransform(geometry, scale, target)
+        releaseGesture()
+        return start != target
     }
 
     fun zoomBy(factor: Float) {
@@ -244,14 +324,42 @@ internal class BoardViewport(
         stopAnimation()
     }
 
-    fun releaseZoom() {
+    fun releaseGesture(velocity: Offset = Offset.Zero) {
         if (resumeTarget != null || isFittingAfterRoundEnd) return
-        if (scale >= MIN_RESTING_SCALE) {
+        val geometry = geometry ?: return
+        if (!animationsDisabled && startFling(geometry, velocity)) return
+
+        val targetScale = scale.coerceAtLeast(MIN_RESTING_SCALE)
+        val current = offset(geometry)
+        val target = geometry.clamp(current, targetScale)
+        if (scale == targetScale && current == target) {
             savedCamera()?.let(onCameraSettled)
             return
         }
-        val geometry = geometry ?: return
-        animateTo(geometry, MIN_RESTING_SCALE, offset(geometry), tween(420))
+        animateTo(geometry, targetScale, target, tween(EDGE_RETURN_MILLIS))
+    }
+
+    private fun startFling(geometry: BoardGeometry, velocity: Offset): Boolean {
+        val speed = velocity.getDistance()
+        if (!speed.isFinite() || speed <= 0f) return false
+        val flingScale = scale
+        val start = offset(geometry)
+        val direction = velocity / speed
+        val wallDistance = geometry.flingDistanceToWall(start, direction, flingScale)
+        if (wallDistance <= .01f) return false
+
+        stopAnimation()
+        animation = scope.launch {
+            val distance = Animatable(0f)
+            distance.updateBounds(upperBound = wallDistance)
+            distance.animateDecay(speed, flingDecay) {
+                val pan = geometry.panForDrag(start, direction * value, flingScale)
+                applyTransform(geometry, flingScale, pan)
+            }
+            animation = null
+            releaseGesture()
+        }
+        return true
     }
 
     suspend fun fitAfterRoundEnd(pauseMillis: Int = 0) {
@@ -318,7 +426,7 @@ internal class BoardViewport(
 
     private fun applyTransform(geometry: BoardGeometry, scale: Float, offset: Offset) {
         val limit = geometry.panLimit(scale)
-        val clamped = geometry.clamp(offset, scale)
+        val clamped = geometry.clamp(offset, scale, allowStretch = true)
         transform = BoardTransform(scale, Offset(
             if (limit.x == 0f) 0f else clamped.x / limit.x,
             if (limit.y == 0f) 0f else clamped.y / limit.y
@@ -326,11 +434,19 @@ internal class BoardViewport(
     }
 
     companion object {
+        private fun restingPanFraction(pan: Offset) = Offset(
+            pan.x.coerceIn(-1f, 1f),
+            pan.y.coerceIn(-1f, 1f)
+        )
+
         fun saver(scope: CoroutineScope, onCameraSettled: (BoardCamera) -> Unit) = listSaver<BoardViewport, Float>(
             save = { viewport ->
                 val savedTransform = if (viewport.isFittingAfterRoundEnd) {
                     BoardTransform(scale = viewport.scale.coerceIn(MIN_RESTING_SCALE, STARTING_SCALE))
-                } else viewport.transform.copy(scale = viewport.scale.coerceAtLeast(MIN_RESTING_SCALE))
+                } else viewport.transform.copy(
+                    scale = viewport.scale.coerceAtLeast(MIN_RESTING_SCALE),
+                    panFraction = restingPanFraction(viewport.transform.panFraction)
+                )
                 buildList {
                     add(savedTransform.scale)
                     add(savedTransform.panFraction.x)
@@ -358,17 +474,52 @@ internal fun rememberBoardViewport(onCameraSettled: (BoardCamera) -> Unit): Boar
     return rememberSaveable(saver = BoardViewport.saver(scope, callback)) { BoardViewport(scope, callback) }
 }
 
+internal fun Density.flingVelocityForSwipe(velocity: Offset, swipeDistance: Float): Offset {
+    val speed = velocity.getDistance()
+    if (swipeDistance < 24.dp.toPx() || !speed.isFinite() || speed < 420.dp.toPx()) return Offset.Zero
+    return velocity * (4_000.dp.toPx() / speed).coerceAtMost(1f)
+}
+
 internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeometry, canNavigate: Boolean): Modifier =
     pointerInput(viewport, geometry, canNavigate) {
+        val velocityTracker = VelocityTracker()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             viewport.onTouchDown()
+            velocityTracker.resetTracking()
+            velocityTracker.addPosition(down.uptimeMillis, down.position)
             var transforming = false
+            var swipeOrigin = down.position
+            var lastMoveMillis = down.uptimeMillis
+            var releaseVelocity = Offset.Zero
             try {
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val multiple = event.changes.count { it.pressed || it.previousPressed } > 1
                     val first = event.changes.firstOrNull { it.id == down.id }
+                    if (canNavigate && multiple) {
+                        // Keep pinch motion out of the velocity, then track a remaining finger from here.
+                        velocityTracker.resetTracking()
+                        event.changes.singleOrNull { it.pressed }?.let { remaining ->
+                            velocityTracker.addPosition(remaining.uptimeMillis, remaining.position)
+                            swipeOrigin = remaining.position
+                            lastMoveMillis = remaining.uptimeMillis
+                        }
+                    } else if (canNavigate) {
+                        val finger = event.changes.singleOrNull { it.pressed || it.previousPressed }
+                        if (finger?.pressed == true) {
+                            velocityTracker.addPosition(finger.uptimeMillis, finger.position)
+                            if (finger.position != finger.previousPosition) lastMoveMillis = finger.uptimeMillis
+                        } else if (finger != null && !finger.isConsumed && transforming &&
+                            finger.uptimeMillis - lastMoveMillis <= FLING_RELEASE_PAUSE_MILLIS
+                        ) {
+                            val tracked = velocityTracker.calculateVelocity()
+                            releaseVelocity = flingVelocityForSwipe(
+                                Offset(tracked.x, tracked.y),
+                                (finger.position - swipeOrigin).getDistance()
+                            )
+                        }
+                    }
                     val moved = first != null && (first.position - down.position).getDistance() > viewConfiguration.touchSlop
                     if (!transforming && (multiple || moved)) {
                         if (canNavigate) viewport.interruptCamera()
@@ -384,7 +535,7 @@ internal fun Modifier.boardGestures(viewport: BoardViewport, geometry: BoardGeom
                     }
                 } while (event.changes.any { it.pressed })
             } finally {
-                if (canNavigate) viewport.releaseZoom()
+                if (canNavigate) viewport.releaseGesture(releaseVelocity)
             }
         }
     }

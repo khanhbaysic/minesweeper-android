@@ -160,20 +160,14 @@ internal fun GameBoard(
                             })
                         }
                         horizontalScrollAxisRange = ScrollAxisRange(
-                            value = { geometry.panLimit(viewport.scale).x - viewport.offset(geometry).x },
+                            value = { geometry.panLimit(viewport.scale).x - viewport.restingOffset(geometry).x },
                             maxValue = { geometry.panLimit(viewport.scale).x * 2f }
                         )
                         verticalScrollAxisRange = ScrollAxisRange(
-                            value = { geometry.panLimit(viewport.scale).y - viewport.offset(geometry).y },
+                            value = { geometry.panLimit(viewport.scale).y - viewport.restingOffset(geometry).y },
                             maxValue = { geometry.panLimit(viewport.scale).y * 2f }
                         )
-                        scrollBy { x, y ->
-                            val before = viewport.offset(geometry)
-                            viewport.interruptCamera()
-                            viewport.gesture(geometry, geometry.center, Offset(-x, -y), 1f)
-                            viewport.releaseZoom()
-                            viewport.offset(geometry) != before
-                        }
+                        scrollBy { x, y -> viewport.scrollBy(geometry, Offset(-x, -y)) }
                     }
                 }
             }

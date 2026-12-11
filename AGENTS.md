@@ -18,6 +18,8 @@ Run the Gradle wrapper from the project root. On macOS or Linux, use `./gradlew`
 | `.\gradlew.bat :app:testDebugUnitTest` | Run the JUnit 4 suite locally. |
 | `.\gradlew.bat :app:lintDebug` | Check Android code and resources with Android Lint. |
 
+After a successful debug build for an app change, install the APK on the owner's phone if ADB can positively identify it. Check both active ADB servers if the phone is missing from the default list. Target the physical phone explicitly and use `adb install -r` to preserve saved data. Skip installation if the phone is unavailable or the owner asks to skip it.
+
 ## Coding Style
 
 Follow the official Kotlin style configured in `gradle.properties`. Use four spaces per indentation level, PascalCase for classes and UI composables, and lowerCamelCase for properties and action functions. Keep player-facing text in Vietnamese.

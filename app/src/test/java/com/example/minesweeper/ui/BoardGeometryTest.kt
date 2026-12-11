@@ -143,6 +143,71 @@ class BoardGeometryTest {
         assertEquals(MIN_ELASTIC_SCALE, geometry.scaleForPinch(MIN_ELASTIC_SCALE, .5f), .0001f)
     }
 
+    @Test
+    fun draggingPastThePanLimitHasProgressiveResistanceAndAHardStop() {
+        val geometry = BoardGeometry(IntSize(320, 600), IntSize(320, 320))
+        val scale = 3f
+        val corner = geometry.clamp(Offset(900f, -900f), scale)
+        val drag = Offset(24f, -40f)
+        val first = geometry.panForDrag(corner, drag, scale)
+        val second = geometry.panForDrag(first, drag, scale)
+
+        assertOffset(drag, geometry.panForDrag(Offset.Zero, drag, scale))
+        assertTrue(first.x - corner.x in 0f..<drag.x)
+        assertTrue(second.x - first.x < first.x - corner.x)
+        assertTrue(corner.y - first.y in 0f..<-drag.y)
+        assertTrue(first.y - second.y < corner.y - first.y)
+        assertOffset(second, geometry.panForDrag(corner, drag * 2f, scale))
+        assertOffset(corner, geometry.panForDrag(second, drag * -2f, scale))
+
+        val hardStop = geometry.panForDrag(corner, drag * 100f, scale)
+        assertOffset(Offset(496f, -510f), hardStop)
+        assertOffset(hardStop, geometry.panForDrag(hardStop, drag, scale))
+        assertOffset(-hardStop, geometry.panForDrag(-corner, drag * -100f, scale))
+        assertOffset(corner, geometry.clamp(hardStop, scale))
+    }
+
+    @Test
+    fun aNarrowBoardStaysReachableAtFullStretch() {
+        val geometry = BoardGeometry(IntSize(1000, 200), IntSize(100, 200))
+        val drag = Offset(2000f, 0f)
+
+        val stretched = geometry.panForDrag(Offset.Zero, drag, MIN_RESTING_SCALE)
+
+        assertOffset(Offset(528f, 0f), stretched)
+        assertOffset(stretched, geometry.clamp(drag, MIN_RESTING_SCALE, allowStretch = true))
+        assertOffset(Offset(350f, 0f), geometry.clamp(stretched, MIN_RESTING_SCALE))
+    }
+
+    @Test
+    fun aDiagonalFlingStopsAtTheFirstHardWall() {
+        val geometry = BoardGeometry(IntSize(320, 600), IntSize(320, 320))
+        val direction = Offset(.6f, .8f)
+        val scale = 3f
+        val distance = geometry.flingDistanceToWall(Offset.Zero, direction, scale)
+        val impact = geometry.panForDrag(Offset.Zero, direction * distance, scale)
+
+        assertEquals(787.5f, distance, .001f)
+        assertEquals(510f, impact.y, .001f)
+        assertTrue(impact.x in 432f..<496f)
+        assertOffset(Offset(432f, 390f), geometry.clamp(impact, scale))
+    }
+
+    @Test
+    fun aFlingFromAnOverscrolledPositionUsesTheRemainingDistance() {
+        val geometry = BoardGeometry(IntSize(320, 600), IntSize(320, 320))
+        val scale = 3f
+        val left = Offset(-1f, 0f)
+        val start = geometry.panForDrag(Offset.Zero, Offset(-510f, 0f), scale)
+        val distance = geometry.flingDistanceToWall(start, left, scale)
+        val impact = geometry.panForDrag(start, left * distance, scale)
+
+        assertEquals(50f, distance, .001f)
+        assertOffset(Offset(-496f, 0f), impact)
+        assertEquals(0f, geometry.flingDistanceToWall(impact, left, scale), .001f)
+        assertEquals(1120f, geometry.flingDistanceToWall(impact, -left, scale), .001f)
+    }
+
     private fun assertOffset(expected: Offset, actual: Offset) {
         assertEquals(expected.x, actual.x, .001f)
         assertEquals(expected.y, actual.y, .001f)

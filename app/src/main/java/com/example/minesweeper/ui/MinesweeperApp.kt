@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -267,10 +268,17 @@ fun MinesweeperApp(
                             shakeScreen = { shakeOffset.animateTo(0f, detonationShake) }
                         )
                     } else {
+                        val canResume = state.canResume
+                        var lastStartCanResume by remember { mutableStateOf(canResume) }
+                        if (!state.boardOpen) {
+                            SideEffect { lastStartCanResume = canResume }
+                        }
+                        // A new round clears Resume before the old menu has finished fading.
+                        val showResume = if (state.boardOpen) lastStartCanResume else canResume
                         PaletteMaterialTheme {
                             StartScreen(
                                 homeDifficulty, { homeDifficulty = it }, { requestGame(homeDifficulty) },
-                                onResume = if (state.canResume) {
+                                onResume = if (showResume) {
                                     {
                                         viewport.prepareResume(state.camera)
                                         onResume()
