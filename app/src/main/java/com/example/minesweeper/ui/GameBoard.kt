@@ -194,7 +194,8 @@ internal fun GameBoard(
                 ) {
                     Column {
                         repeat(rows) { row ->
-                            Row {
+                            // A tile animation only re-records its row's drawing commands.
+                            Row(Modifier.graphicsLayer()) {
                                 repeat(columns) { column ->
                                     val index = row * columns + column
                                     val lostMine = game.cells[index].mine && game.status == GameStatus.LOST
