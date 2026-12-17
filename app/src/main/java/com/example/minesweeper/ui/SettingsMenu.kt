@@ -95,7 +95,7 @@ import com.example.minesweeper.ui.theme.LocalPalette
 import kotlin.math.roundToInt
 
 private const val PANEL_MOTION_MILLIS = 480
-private val gearSize = 48.dp
+internal val menuIconButtonSize = 48.dp
 private val gearIconSize = 24.dp
 private val pagePadding = 24.dp
 private val outlineWidth = 1.dp
@@ -111,7 +111,7 @@ internal fun SettingsGear(
     IconButton(
         onClick = onClick,
         enabled = visible,
-        modifier = modifier.size(gearSize)
+        modifier = modifier.size(menuIconButtonSize)
             .onGloballyPositioned { coordinates ->
                 val size = coordinates.size
                 onCenterChanged(coordinates.positionInRoot() + Offset(size.width / 2f, size.height / 2f))
@@ -210,7 +210,7 @@ internal fun SettingsMenu(
                     }
                 ) { page ->
                     if (page == null) {
-                        Box(Modifier.size(gearSize))
+                        Box(Modifier.size(menuIconButtonSize))
                     } else {
                         SettingsPage(
                             page, state, gearTitleSlotHeight, onSelectPage, onSelectLanguage, onDismiss,

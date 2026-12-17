@@ -6,6 +6,7 @@ import com.example.minesweeper.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class ThemeContrastTest {
     @Test
@@ -19,25 +20,34 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun originalCluesAndBoardMarkersRemainReadable() {
-        for ((mode, palette) in ThemePalettes) {
-            val marks = palette.boardMarks
-            assertEquals(if (mode.isDark) DarkPalette.boardMarks else LightPalette.boardMarks, marks)
-            assertEquals(8, marks.clues.distinct().size)
-            for (clue in marks.clues) assertContrast(clue, palette.background)
-            assertContrast(marks.onFlag, marks.flag)
-            assertContrast(marks.onIncorrectFlag, marks.incorrectFlag)
-            assertContrast(marks.onDetonation, marks.detonation)
+    fun flagTilesAndTheDetonatedMineHaveReadableIcons() {
+        for (palette in ThemePalettes.values) {
+            assertContrast(palette.text, palette.flaggedCellBackground)
+            assertTrue(palette.flaggedCellBackground != palette.background)
+            assertTrue(palette.flaggedCellBackground != palette.accent)
         }
+        assertContrast(detonationInk, detonationBackground)
     }
 
     @Test
     fun palettesHaveThreeBaseColors() {
         for (palette in ThemePalettes.values) {
-            assertEquals(3, setOf(palette.accent, palette.background, palette.text, palette.onAccent).size)
+            assertEquals(3, setOf(palette.accent, palette.background, palette.baseText, palette.onAccent).size)
         }
-        assertEquals(Color.Black, LightPalette.text)
-        assertEquals(Color.White, DarkPalette.text)
+        assertEquals(Color.Black, LightPalette.baseText)
+        assertEquals(Color.White, DarkPalette.baseText)
+    }
+
+    @Test
+    fun mainTextHasAVisibleAccentTintAcrossThemes() {
+        for (palette in ThemePalettes.values) {
+            val largestChannelShift = maxOf(
+                abs(palette.text.red - palette.baseText.red),
+                abs(palette.text.green - palette.baseText.green),
+                abs(palette.text.blue - palette.baseText.blue)
+            )
+            assertTrue(largestChannelShift >= .10f)
+        }
     }
 
     @Test

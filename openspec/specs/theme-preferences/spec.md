@@ -77,11 +77,11 @@ The app SHALL retain the selected theme across new rounds, difficulty changes, a
 - **THEN** the start screen and the resumed or new round use the selected theme, and its swatch retains the selection ring.
 
 ### Requirement: Theme coverage and legibility
-Themes SHALL cover app surfaces, controls, dialogs, board cells, and system bar icon contrast. Each theme SHALL define an accent, background, and readable ink. Light and Dark SHALL use blue accents with black and white default text respectively. Translucency, disabled states, and motion SHALL derive from the palette. Clues, flags, and detonations SHALL retain their gameplay colors.
+Themes SHALL cover app surfaces, controls, dialogs, board cells, and system bar icon contrast. Each theme SHALL define an accent, background, and readable ink. Light and Dark SHALL use blue accents with black and white base text respectively. Text on ordinary surfaces, including clues, SHALL blend the active accent into the base text color, with a stronger tint for dark text. Translucency, disabled states, and motion SHALL derive from the palette. Clues, flag tiles, and ordinary mines SHALL use the active palette. The detonated mine SHALL use a red highlight.
 
 #### Scenario: Inspect a lost round in dark mode
 - **WHEN** the player views a lost board in Dark or a new dark theme
-- **THEN** ordinary mines, the red detonated tile, yellow flag tiles, slashed incorrect flags, and colored safe clues are distinguishable.
+- **THEN** ordinary mines are visible on the accent field, correctly flagged mines and incorrect flags use the same rounded inset highlight as placed flags, and the detonated mine uses red for its highlight.
 
 #### Scenario: Use supporting screens in light mode
 - **WHEN** the player uses the difficulty selector or opens Settings, Help, Statistics, or new-round confirmation in a light theme
@@ -89,7 +89,7 @@ Themes SHALL cover app surfaces, controls, dialogs, board cells, and system bar 
 
 #### Scenario: Read the board and primary actions
 - **WHEN** the player reads a revealed clue, the start prompt, or a primary action after the theme colors have settled
-- **THEN** the text has at least 4.5:1 contrast against its immediate background, and each clue retains its original foreground for a light or dark board.
+- **THEN** the text has at least 4.5:1 contrast against its immediate background, and the clue numbers use the active theme's text color.
 
 #### Scenario: Follow the system appearance
 - **WHEN** the player uses System and the device changes between light and dark
