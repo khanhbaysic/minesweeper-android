@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,13 +35,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,11 +79,13 @@ import com.example.minesweeper.game.GameState
 import com.example.minesweeper.game.GameStatus
 import com.example.minesweeper.ui.theme.LocalPalette
 import com.example.minesweeper.ui.theme.MinesweeperTypography
+import com.example.minesweeper.ui.theme.detonationBackground
+import com.example.minesweeper.ui.theme.detonationInk
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.coroutines.coroutineContext
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
+
+private val boardShape = RoundedCornerShape(5.dp)
 
 @Composable
 internal fun GameBoard(
@@ -124,6 +131,25 @@ internal fun GameBoard(
         if (tilePixels > 0) {
             val geometry = BoardGeometry(viewportSize, IntSize(tilePixels * columns, tilePixels * rows), fitArea)
             val tileSize = with(density) { tilePixels.toDp() }
+            val cellCorners = remember(game.cells, columns, game.explodedIndex) {
+                boardCellCorners(game.cells, columns, game.explodedIndex)
+            }
+            val cellAppearances = game.cells.mapIndexed { index, cell ->
+                val safeOpened = cell.revealed && !cell.mine
+                animateFloatAsState(
+                    targetValue = if (safeOpened || cell.flagged || index == game.explodedIndex) 1f else 0f,
+                    animationSpec = when {
+                        safeOpened -> tween(
+                            RevealWave.POP_MILLIS,
+                            safeWave?.arrivalMillis(index)?.roundToInt() ?: 0,
+                            RevealWave.popEasing
+                        )
+                        cell.flagged && !game.finished -> tween(RevealWave.POP_MILLIS, easing = RevealWave.popEasing)
+                        else -> snap()
+                    },
+                    label = "Cell appearance"
+                )
+            }
             SideEffect { viewport.updateGeometry(geometry) }
             LaunchedEffect(viewport, geometry, resumeWhenVisible) {
                 if (resumeWhenVisible && !game.finished) viewport.resumeCamera(geometry)
@@ -179,6 +205,7 @@ internal fun GameBoard(
                         val offset = viewport.boardCenterOffset(geometry)
                         translationX = offset.x
                         translationY = offset.y
+                        shape = boardShape
                         clip = true
                     }.drawBehind {
                         if (entranceComplete) {
@@ -207,7 +234,9 @@ internal fun GameBoard(
                                         crossed
                                     } else lostMine
                                     BoardCell(
-                                        game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival, safeWave,
+                                        game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival,
+                                        corners = cellCorners[index],
+                                        cellAppearances = cellAppearances,
                                         inputEnabled = entranceComplete && !game.finished,
                                         onTap = {
                                             if (game.status == GameStatus.READY && !flagMode && !game.cells[index].flagged) {
@@ -288,7 +317,8 @@ private fun BoardCell(
     lossComplete: Boolean,
     waveElapsed: State<Float>?,
     mineArrival: Float?,
-    safeWave: RevealWave?,
+    corners: CellCorners,
+    cellAppearances: List<State<Float>>,
     inputEnabled: Boolean,
     onTap: () -> Unit,
     onFlag: () -> Unit
@@ -296,17 +326,17 @@ private fun BoardCell(
     val cell = game.cells[index]
     val palette = LocalPalette.current
     val exploded = index == game.explodedIndex
-    val showMine = visibleMine || (cell.mine && cell.revealed)
+    val showMine = visibleMine || (cell.mine && (cell.revealed || game.status == GameStatus.WON))
     val wrongFlag = game.status == GameStatus.LOST && lossComplete && cell.flagged && !cell.mine
     val flaggedMine = cell.flagged && showMine
     val covered = !cell.flagged && !showMine && !cell.revealed
+    val marked = exploded || cell.flagged
+    val usesAccentFill = !marked && (showMine || covered)
     val foreground = ColorProducer {
         val colors = palette.value
         when {
-            exploded -> colors.boardMarks.onDetonation
-            wrongFlag -> colors.boardMarks.onIncorrectFlag
-            cell.flagged -> colors.boardMarks.onFlag
-            covered -> colors.onAccent
+            exploded -> detonationInk
+            usesAccentFill -> colors.onAccent
             else -> colors.text
         }
     }
@@ -322,19 +352,7 @@ private fun BoardCell(
     }
     val columns = game.difficulty.columns
     val safeOpened = cell.revealed && !cell.mine
-    val revealProgress = animateFloatAsState(
-        targetValue = if (safeOpened) 1f else 0f,
-        animationSpec = if (safeOpened) {
-            tween(RevealWave.POP_MILLIS, safeWave?.arrivalMillis(index)?.roundToInt() ?: 0, RevealWave.popEasing)
-        } else snap(),
-        label = "Cell reveal"
-    )
     val playerFlagged = cell.flagged && !game.finished
-    val flagProgress = animateFloatAsState(
-        targetValue = if (playerFlagged) 1f else 0f,
-        animationSpec = if (playerFlagged) tween(RevealWave.POP_MILLIS, easing = RevealWave.popEasing) else snap(),
-        label = "Flag placement"
-    )
     val description = stringResource(R.string.cell_description, index / columns + 1, index % columns + 1, cellLabel)
     val flagAction = stringResource(R.string.cell_flag_action)
     val tapAction = if (flagMode && !cell.revealed) flagAction else stringResource(R.string.cell_reveal_action)
@@ -368,42 +386,80 @@ private fun BoardCell(
                 onClickLabel = tapAction, onLongClickLabel = flagAction,
                 onLongClick = onFlag, onClick = onTap
             )
-            .drawWithContent {
-                val appearance = when {
-                    safeOpened -> revealProgress.value
-                    playerFlagged -> flagProgress.value
-                    else -> 1f
-                }
-                val press = pressScale.value
-                if (appearance == 0f) return@drawWithContent
-                // The board underlay already paints idle covered tiles.
-                if (covered && press == 1f) {
-                    return@drawWithContent
-                }
-                val colors = palette.value
-                val background = when {
-                    exploded -> colors.boardMarks.detonation
-                    wrongFlag -> colors.boardMarks.incorrectFlag
-                    cell.flagged -> colors.boardMarks.flag
-                    covered -> colors.accent
-                    else -> colors.background
-                }
-                fun drawTile() {
-                    drawRect(background)
-                    if (!exploded && !cell.flagged && !covered) {
-                        val edge = .5.dp.toPx().coerceAtMost(size.minDimension * .15f)
-                        drawRect(
-                            foreground().copy(alpha = .13f),
-                            topLeft = Offset(edge / 2, edge / 2),
-                            size = Size(size.width - edge, size.height - edge),
-                            style = Stroke(edge)
+            .drawWithCache {
+                val radius = 2.5.dp.toPx().coerceAtMost(size.minDimension * .2f)
+                val markInset = 2.dp.toPx().coerceAtMost(size.minDimension * .1f)
+                val roundedTile = if (corners.rounded.isEmpty()) null else {
+                    fun radiusAt(corner: CellCorner) = CornerRadius(if (corner in corners.rounded) radius else 0f)
+                    Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                Rect(Offset.Zero, size),
+                                radiusAt(CellCorner.TopLeft),
+                                radiusAt(CellCorner.TopRight),
+                                radiusAt(CellCorner.BottomRight),
+                                radiusAt(CellCorner.BottomLeft)
+                            )
                         )
                     }
-                    drawContent()
-                    if (press < 1f && covered) drawRect(foreground().copy(alpha = (1f - press) * 2f))
                 }
-                val tileScale = appearance * press
-                if (tileScale == 1f) drawTile() else scale(tileScale) { drawTile() }
+                val insetPaths = corners.insets.map { inset ->
+                    val corner = inset.corner
+                    val x = if (corner.columnStep < 0) 0f else size.width
+                    val y = if (corner.rowStep < 0) 0f else size.height
+                    val dx = -corner.columnStep * radius
+                    val dy = -corner.rowStep * radius
+                    Path().apply {
+                        moveTo(x, y)
+                        lineTo(x + dx, y)
+                        // A quarter-circle approximation, with the center inside the covered tile.
+                        cubicTo(x + dx * .45f, y, x, y + dy * .45f, x, y + dy)
+                        close()
+                    }
+                }
+                onDrawWithContent {
+                    val appearance = if (safeOpened || playerFlagged) cellAppearances[index].value else 1f
+                    val press = pressScale.value
+                    val colors = palette.value
+                    // The board underlay already paints idle covered tiles.
+                    if (appearance > 0f && (!covered || press != 1f)) {
+                        val background = if (usesAccentFill) colors.accent else colors.background
+                        fun drawTile() {
+                            drawRect(background)
+                            if (marked) {
+                                drawRoundRect(
+                                    if (exploded) detonationBackground else colors.flaggedCellBackground,
+                                    topLeft = Offset(markInset, markInset),
+                                    size = Size(size.width - 2 * markInset, size.height - 2 * markInset),
+                                    cornerRadius = CornerRadius(radius)
+                                )
+                            } else if (safeOpened) {
+                                val edge = .5.dp.toPx().coerceAtMost(size.minDimension * .15f)
+                                drawRect(
+                                    foreground().copy(alpha = .13f),
+                                    topLeft = Offset(edge / 2, edge / 2),
+                                    size = Size(size.width - edge, size.height - edge),
+                                    style = Stroke(edge)
+                                )
+                            }
+                            this@onDrawWithContent.drawContent()
+                            if (press < 1f && covered) drawRect(foreground().copy(alpha = (1f - press) * 2f))
+                        }
+                        fun drawRoundedTile() {
+                            if (roundedTile == null) drawTile() else clipPath(roundedTile) { drawTile() }
+                        }
+                        val tileScale = appearance * press
+                        if (tileScale == 1f) drawRoundedTile() else scale(tileScale) { drawRoundedTile() }
+                    }
+                    corners.insets.forEachIndexed { insetIndex, inset ->
+                        // Let the connected tiles reach the corner before drawing the curve between them.
+                        val progress = inset.connectedCells.minOf { cellAppearances[it].value }
+                        val alpha = ((progress - .9f) * 10f).coerceIn(0f, 1f)
+                        if (alpha > 0f) {
+                            drawPath(insetPaths[insetIndex], colors.background, alpha = alpha)
+                        }
+                    }
+                }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -411,7 +467,7 @@ private fun BoardCell(
             showMine -> {
                 MineIcon(
                     foreground,
-                    Modifier.fillMaxSize(if (flaggedMine) .50f else .60f).graphicsLayer {
+                    Modifier.fillMaxSize(.60f).graphicsLayer {
                         val scale = if (waveElapsed != null && mineArrival != null) {
                             val progress = RevealWave.popProgress(waveElapsed.value - mineArrival)
                             if (exploded) .62f + .38f * progress else progress
@@ -420,19 +476,8 @@ private fun BoardCell(
                         scaleY = scale
                     }
                 )
-                if (flaggedMine) {
-                    FlagIcon(foreground, Modifier.align(Alignment.TopStart).fillMaxSize(.32f))
-                }
             }
-            cell.flagged -> {
-                FlagIcon(foreground, Modifier.fillMaxSize(.68f))
-                if (wrongFlag) {
-                    Canvas(Modifier.fillMaxSize(.76f)) {
-                        drawLine(foreground(), Offset(0f, size.height), Offset(size.width, 0f),
-                            strokeWidth = size.minDimension * .12f, cap = StrokeCap.Round)
-                    }
-                }
-            }
+            cell.flagged -> FlagIcon(foreground, Modifier.fillMaxSize(.68f))
             cell.revealed && cell.adjacent > 0 -> BasicText(
                 text = cell.adjacent.toString(),
                 modifier = Modifier.clearAndSetSemantics {},
@@ -441,7 +486,7 @@ private fun BoardCell(
                     fontSize = cellFontSize,
                     fontWeight = FontWeight.Bold
                 ),
-                color = ColorProducer { palette.value.boardMarks.clues[cell.adjacent - 1] },
+                color = foreground,
                 maxLines = 1,
                 overflow = TextOverflow.Clip
             )
@@ -450,16 +495,12 @@ private fun BoardCell(
 }
 
 private val flagPath = Path().apply {
-    moveTo(14.4f, 6f)
-    lineTo(14f, 4f)
-    lineTo(5f, 4f)
-    lineTo(5f, 21f)
-    lineTo(7f, 21f)
-    lineTo(7f, 14f)
-    lineTo(12.6f, 14f)
-    lineTo(13f, 16f)
-    lineTo(20f, 16f)
-    lineTo(20f, 6f)
+    moveTo(6f, 4f)
+    lineTo(19f, 4f)
+    lineTo(19f, 13f)
+    lineTo(8f, 13f)
+    lineTo(8f, 21f)
+    lineTo(6f, 21f)
     close()
 }
 
@@ -482,11 +523,11 @@ internal fun MineIcon(color: ColorProducer, modifier: Modifier = Modifier) {
         val ink = color()
         val radius = size.minDimension * .29f
         drawCircle(ink, radius)
-        repeat(8) { index ->
-            val angle = index * Math.PI / 4
-            val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-            drawLine(ink, center + direction * radius * .75f, center + direction * radius * 1.48f,
-                strokeWidth = radius * .38f, cap = StrokeCap.Round)
+        val spoke = Offset(radius * 1.55f, 0f)
+        repeat(4) { index ->
+            rotate(index * 45f) {
+                drawLine(ink, center - spoke, center + spoke, strokeWidth = radius * .4f)
+            }
         }
     }
 }

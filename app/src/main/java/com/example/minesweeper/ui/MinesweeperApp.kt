@@ -47,14 +47,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -76,9 +73,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -183,7 +183,17 @@ fun MinesweeperApp(
     val inputMode = LocalInputModeManager.current
     var restoreGearFocus by remember { mutableStateOf(false) }
     var paletteExpanded by rememberSaveable(state.boardOpen) { mutableStateOf(false) }
-    var pendingDifficulty by rememberSaveable { mutableStateOf<Difficulty?>(null) }
+    var pendingDifficulty by rememberSaveable(state.roundId) { mutableStateOf<Difficulty?>(null) }
+    var confirmationDecision by rememberSaveable(state.roundId) { mutableStateOf<Boolean?>(null) }
+    val confirmationTransition = updateTransition(
+        pendingDifficulty != null && confirmationDecision == null,
+        label = "New game confirmation"
+    )
+    val confirmationVisible = confirmationTransition.currentState ||
+        confirmationTransition.targetState || confirmationTransition.isRunning
+    var newGameButtonBounds by remember { mutableStateOf<Rect?>(null) }
+    val newGameFocus = remember { FocusRequester() }
+    var restoreNewGameFocus by remember { mutableStateOf(false) }
     var closedWin by rememberSaveable(state.roundId) { mutableStateOf(false) }
     var victoryTitleUntil by rememberSaveable(state.roundId) { mutableLongStateOf(0L) }
     var winHistoryReady by rememberSaveable(state.roundId) { mutableStateOf(false) }
@@ -218,7 +228,26 @@ fun MinesweeperApp(
         else 56.dp + WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
     fun requestGame(difficulty: Difficulty) {
-        if (game.status == GameStatus.PLAYING) pendingDifficulty = difficulty else onNewGame(difficulty)
+        if (pendingDifficulty != null) return
+        if (game.status == GameStatus.PLAYING) {
+            restoreNewGameFocus = inputMode.inputMode == InputMode.Keyboard
+            pendingDifficulty = difficulty
+        } else {
+            onNewGame(difficulty)
+        }
+    }
+    fun decideNewGame(confirm: Boolean) {
+        if (pendingDifficulty != null && confirmationDecision == null) confirmationDecision = confirm
+    }
+    LaunchedEffect(confirmationVisible, pendingDifficulty, confirmationDecision) {
+        val difficulty = pendingDifficulty
+        val decision = confirmationDecision
+        if (!confirmationVisible && difficulty != null && decision != null) {
+            pendingDifficulty = null
+            confirmationDecision = null
+            if (decision) onNewGame(difficulty) else if (restoreNewGameFocus) newGameFocus.requestFocus()
+            restoreNewGameFocus = false
+        }
     }
     val dismissSettings = {
         panel = when (panel) {
@@ -241,11 +270,12 @@ fun MinesweeperApp(
         if (paletteExpanded) paletteExpanded = false else goHome()
     }
     BackHandler(settingsVisible, onBack = dismissSettings)
+    BackHandler(confirmationVisible) { decideNewGame(false) }
 
     ProvideAnimatedPalette(state.themeMode, onThemeBackgroundChanged) {
         val palette = LocalPalette.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(palette.value.background) }) {
-            Box(Modifier.fillMaxSize().screenInput(!settingsVisible).graphicsLayer {
+            Box(Modifier.fillMaxSize().screenInput(!settingsVisible && !confirmationVisible).graphicsLayer {
                 translationX = shakeOffset.value.dp.toPx()
             }) {
                 screenTransition.AnimatedContent(
@@ -298,7 +328,11 @@ fun MinesweeperApp(
                                 },
                                 modifier = placement
                                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                                    .padding(top = headerBottom)
+                                    .padding(top = headerBottom),
+                                newGameButtonModifier = Modifier
+                                    .onGloballyPositioned { newGameButtonBounds = it.boundsInRoot() }
+                                    .graphicsLayer { alpha = if (confirmationVisible) 0f else 1f }
+                                    .focusRequester(newGameFocus)
                             )
                         }
                     }
@@ -345,29 +379,15 @@ fun MinesweeperApp(
                     onDismiss = dismissSettings
                 )
             }
-        }
-
-        if (pendingDifficulty != null) PaletteMaterialTheme {
-            pendingDifficulty?.let { difficulty ->
-                val actionColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                AlertDialog(
-                    onDismissRequest = { pendingDifficulty = null },
-                    title = { Text(stringResource(R.string.new_game_question)) },
-                    text = { Text(stringResource(R.string.new_game_explanation)) },
-                    confirmButton = {
-                        TextButton(onClick = { pendingDifficulty = null; onNewGame(difficulty) }, colors = actionColors) {
-                            Text(stringResource(R.string.new_game))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { pendingDifficulty = null }, colors = actionColors) {
-                            Text(stringResource(R.string.keep_playing))
-                        }
-                    }
+            if (confirmationVisible) PaletteMaterialTheme {
+                NewGameConfirmation(
+                    transition = confirmationTransition,
+                    buttonBounds = newGameButtonBounds,
+                    onDismiss = { decideNewGame(false) },
+                    onConfirm = { decideNewGame(true) }
                 )
             }
         }
-
     }
 }
 

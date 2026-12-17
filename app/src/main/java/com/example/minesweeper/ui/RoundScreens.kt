@@ -1,5 +1,7 @@
 package com.example.minesweeper.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -7,6 +9,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -54,6 +58,8 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
+private val mainMenuControlSpacing = 20.dp
+
 @Composable
 internal fun StartScreen(
     difficulty: Difficulty,
@@ -61,7 +67,8 @@ internal fun StartScreen(
     onNewGame: () -> Unit,
     onResume: (() -> Unit)?,
     settingsGear: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    newGameButtonModifier: Modifier = Modifier
 ) {
     val palette = LocalPalette.current.value
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -76,9 +83,14 @@ internal fun StartScreen(
         val controls: @Composable () -> Unit = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(mainMenuControlSpacing)
             ) {
-                NextRoundActions(difficulty, onDifficultyChange, onNewGame, onResume = onResume)
+                NextRoundActions(
+                    difficulty, onDifficultyChange, onNewGame,
+                    onResume = onResume,
+                    isMainMenu = true,
+                    newGameButtonModifier = newGameButtonModifier
+                )
                 settingsGear()
             }
         }
@@ -111,27 +123,54 @@ internal fun NextRoundActions(
     onNewGame: () -> Unit,
     modifier: Modifier = Modifier,
     onResume: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isMainMenu: Boolean = false,
+    newGameButtonModifier: Modifier = Modifier
 ) {
-    Column(modifier.widthIn(max = 300.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DifficultyStepper(difficulty, onDifficultyChange, enabled)
-        Button(onClick = onNewGame, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.new_game))
-        }
-        if (onResume != null) {
-            OutlinedButton(
-                onClick = onResume,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-            ) {
-                Text(stringResource(R.string.resume_round))
+    val spacing = if (isMainMenu) mainMenuControlSpacing else 8.dp
+    Column(modifier.widthIn(max = 300.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        DifficultyStepper(difficulty, onDifficultyChange, enabled, outlineArrows = isMainMenu)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isMainMenu) {
+                OutlinedRoundAction(R.string.new_game, onNewGame, newGameButtonModifier, enabled)
+            } else {
+                Button(
+                    onClick = onNewGame,
+                    enabled = enabled,
+                    modifier = newGameButtonModifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.new_game))
+                }
             }
+            if (onResume != null) OutlinedRoundAction(R.string.resume_round, onResume)
         }
     }
 }
 
 @Composable
-private fun DifficultyStepper(difficulty: Difficulty, onDifficultyChange: (Difficulty) -> Unit, enabled: Boolean) {
+private fun OutlinedRoundAction(
+    @StringRes label: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+    ) {
+        Text(stringResource(label))
+    }
+}
+
+@Composable
+private fun DifficultyStepper(
+    difficulty: Difficulty,
+    onDifficultyChange: (Difficulty) -> Unit,
+    enabled: Boolean,
+    outlineArrows: Boolean
+) {
     val choices = Difficulty.entries
     val selectedLabel = stringResource(difficulty.label)
     val selectorLabel = stringResource(R.string.difficulty)
@@ -142,12 +181,13 @@ private fun DifficultyStepper(difficulty: Difficulty, onDifficultyChange: (Diffi
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = { onDifficultyChange(choices[difficulty.ordinal - 1]) },
-            modifier = Modifier.semantics { contentDescription = lowerLabel },
-            enabled = enabled && difficulty.ordinal > 0
+        DifficultyArrow(
+            R.drawable.symbol_chevron_left,
+            lowerLabel,
+            enabled = enabled && difficulty.ordinal > 0,
+            outlined = outlineArrows
         ) {
-            Icon(painterResource(R.drawable.symbol_chevron_left), null)
+            onDifficultyChange(choices[difficulty.ordinal - 1])
         }
         AnimatedContent(
             targetState = difficulty,
@@ -169,13 +209,37 @@ private fun DifficultyStepper(difficulty: Difficulty, onDifficultyChange: (Diffi
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(
-            onClick = { onDifficultyChange(choices[difficulty.ordinal + 1]) },
-            modifier = Modifier.semantics { contentDescription = raiseLabel },
-            enabled = enabled && difficulty.ordinal < choices.lastIndex
+        DifficultyArrow(
+            R.drawable.symbol_chevron_right,
+            raiseLabel,
+            enabled = enabled && difficulty.ordinal < choices.lastIndex,
+            outlined = outlineArrows
         ) {
-            Icon(painterResource(R.drawable.symbol_chevron_right), null)
+            onDifficultyChange(choices[difficulty.ordinal + 1])
         }
+    }
+}
+
+@Composable
+private fun DifficultyArrow(
+    @DrawableRes icon: Int,
+    label: String,
+    enabled: Boolean,
+    outlined: Boolean,
+    onClick: () -> Unit
+) {
+    val outline = if (outlined) {
+        val outlineColor = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f)
+        Modifier.size(menuIconButtonSize).border(1.dp, outlineColor, CircleShape)
+    } else {
+        Modifier
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = outline.semantics { contentDescription = label },
+        enabled = enabled
+    ) {
+        Icon(painterResource(icon), contentDescription = null)
     }
 }
 

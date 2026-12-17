@@ -27,15 +27,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.util.lerp
 import com.example.minesweeper.data.ThemeMode
+
+private const val DARK_TEXT_ACCENT_TINT = .40f
+private const val LIGHT_TEXT_ACCENT_TINT = .25f
 
 internal data class MinesweeperPalette(
     val accent: Color,
     val background: Color,
-    val text: Color,
-    val onAccent: Color,
-    val boardMarks: BoardMarkColors
+    val baseText: Color,
+    val onAccent: Color
 ) {
+    // Dark text needs a stronger blend for the hue to show on a bright surface.
+    private val textAccentTint = lerp(DARK_TEXT_ACCENT_TINT, LIGHT_TEXT_ACCENT_TINT, baseText.luminance())
+    val text: Color = Color(
+        red = lerp(baseText.red, accent.red, textAccentTint),
+        green = lerp(baseText.green, accent.green, textAccentTint),
+        blue = lerp(baseText.blue, accent.blue, textAccentTint),
+        alpha = baseText.alpha
+    )
+    val flaggedCellBackground: Color = lerp(background, accent, .24f)
     val panelBackground: Color get() = background.copy(alpha = .88f)
     val victoryOutline: Color? = background.takeIf { contrastRatio(text, accent) < 3f }
     val settingsTitleColor: Color
@@ -58,55 +70,23 @@ internal data class MinesweeperPalette(
         }
 }
 
-internal data class BoardMarkColors(
-    val flag: Color,
-    val onFlag: Color,
-    val incorrectFlag: Color,
-    val onIncorrectFlag: Color,
-    val detonation: Color,
-    val onDetonation: Color,
-    val clues: List<Color>
-)
-
 private val LightBackground = Color(0xFFF6F6F4)
 private val DarkBackground = Color(0xFF101720)
+internal val detonationBackground = Color(0xFFC52D3F)
+internal val detonationInk = Color.White
 
 internal val LightPalette = MinesweeperPalette(
     accent = Color(0xFF7EA9BE),
     background = LightBackground,
-    text = Color.Black,
-    onAccent = Color.Black,
-    boardMarks = BoardMarkColors(
-        flag = Color(0xFFFFD16D),
-        onFlag = Color(0xFF2B220B),
-        incorrectFlag = Color(0xFFF7DCD4),
-        onIncorrectFlag = Color(0xFF972B27),
-        detonation = Color(0xFFC52D3F),
-        onDetonation = Color.White,
-        clues = listOf(
-            Color(0xFF215E8A), Color(0xFF16614F), Color(0xFF9D302C), Color(0xFF674391),
-            Color(0xFF80501E), Color(0xFF17665F), Color(0xFF203C37), Color(0xFF4E5F55)
-        )
-    )
+    baseText = Color.Black,
+    onAccent = Color.Black
 )
 
 internal val DarkPalette = MinesweeperPalette(
     accent = Color(0xFF3D9CBD),
     background = DarkBackground,
-    text = Color.White,
-    onAccent = DarkBackground,
-    boardMarks = BoardMarkColors(
-        flag = Color(0xFFFFCC71),
-        onFlag = Color(0xFF2B220B),
-        incorrectFlag = Color(0xFF542F32),
-        onIncorrectFlag = Color(0xFFFFB6AA),
-        detonation = Color(0xFFC0364D),
-        onDetonation = Color.White,
-        clues = listOf(
-            Color(0xFF91CFFF), Color(0xFF8FE0B1), Color(0xFFFFABA3), Color(0xFFD8B5FF),
-            Color(0xFFF2CF88), Color(0xFF8BDED9), Color(0xFFE4EEE6), Color(0xFFBDCCBD)
-        )
-    )
+    baseText = Color.White,
+    onAccent = DarkBackground
 )
 
 internal val LocalPalette = staticCompositionLocalOf<State<MinesweeperPalette>> { mutableStateOf(LightPalette) }
@@ -122,9 +102,8 @@ private fun colorPreset(accent: Long, background: Long, dark: Boolean): Mineswee
     return MinesweeperPalette(
         accent = Color(accent),
         background = surface,
-        text = if (dark) Color(0xFFF7F7F7) else Color(0xFF111111),
-        onAccent = surface,
-        boardMarks = if (dark) DarkPalette.boardMarks else LightPalette.boardMarks
+        baseText = if (dark) Color(0xFFF7F7F7) else Color(0xFF111111),
+        onAccent = surface
     )
 }
 
@@ -151,7 +130,7 @@ internal fun readSystemPalette(context: Context): MinesweeperPalette {
     return fallback.copy(
         accent = scheme.primary,
         background = scheme.surface,
-        text = scheme.onSurface,
+        baseText = scheme.onSurface,
         onAccent = scheme.onPrimary
     )
 }
@@ -231,15 +210,13 @@ internal fun ProvideAnimatedPalette(
     val background = transition.animateColor({ themeColorTween }, label = "Background") {
         it.background
     }
-    val text = transition.animateColor({ themeColorTween }, label = "Text") { it.text }
+    val baseText = transition.animateColor({ themeColorTween }, label = "Base text") { it.baseText }
     val onAccent = transition.animateColor({ themeColorTween }, label = "Text on accent") {
         it.onAccent
     }
-    val palette = remember(accent, background, text, onAccent) {
+    val palette = remember(accent, background, baseText, onAccent) {
         derivedStateOf {
-            val surface = background.value
-            val marks = if (prefersLightInk(surface)) DarkPalette.boardMarks else LightPalette.boardMarks
-            MinesweeperPalette(accent.value, surface, text.value, onAccent.value, marks)
+            MinesweeperPalette(accent.value, background.value, baseText.value, onAccent.value)
         }
     }
     val scheme = remember(palette) { derivedStateOf { palette.value.colorScheme() } }

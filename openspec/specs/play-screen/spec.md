@@ -91,7 +91,7 @@ The result panels SHALL have translucent backgrounds and keep the finished board
 
 #### Scenario: Inspect a loss
 - **WHEN** a mine is opened and the loss reveal finishes
-- **THEN** all mines are visible, the detonated mine uses its original red fill, incorrect flags are marked, and the reveal and flag selector morphs into the replay controls without shifting the board.
+- **THEN** all mines are visible, the detonated mine uses a rounded red highlight, incorrect flags are marked, and the reveal and flag selector morphs into the replay controls without shifting the board.
 
 #### Scenario: Pan the finished board behind the controls
 - **WHEN** a player pans the board under the difficulty selector and New Game after a loss or after closing the win results
@@ -151,11 +151,11 @@ The start screen and result controls SHALL offer left and right arrows to step t
 - **THEN** the right arrow is disabled and the available left arrow steps back to Hard.
 
 ### Requirement: Radial mine reveal on loss
-On a loss, the detonated mine SHALL appear immediately on a solid red tile without an inset outline. The other mine symbols SHALL appear outward at a steady speed scaled to the board, without a shockwave ring. The board SHALL lock reveal and flag input immediately. With system animations disabled, the final board SHALL appear immediately.
+On a loss, the detonated mine SHALL appear immediately on a rounded red highlight inset within its cell. The other mine symbols SHALL appear outward at a steady speed scaled to the board, without a shockwave ring. The board SHALL lock reveal and flag input immediately. With system animations disabled, the final board SHALL appear immediately.
 
 #### Scenario: Reveal mines outward from the impact
 - **WHEN** a loss occurs with mines at different distances from the detonation
-- **THEN** the red tile appears first, and other mines appear in groups based on their distance from the origin.
+- **THEN** the red highlight appears first, and other mines appear in groups based on their distance from the origin.
 
 #### Scenario: Reach distant mines on a large board
 - **WHEN** a loss on Hard or Extreme leaves mines at different distances near the far edge
@@ -185,11 +185,11 @@ The round-ending mine SHALL request one strong 100 ms vibration at detonation, s
 - **THEN** the loss visuals proceed without vibration.
 
 ### Requirement: Mine appearance animation
-During a fresh loss, each mine symbol SHALL quickly grow from its center at the same speed as an opening safe cell. The detonated cell SHALL show its solid red fill immediately. The animation SHALL respect the system animation setting and leave the final mine symbols stationary.
+During a fresh loss, each mine symbol SHALL quickly grow from its center at the same speed as an opening safe cell. The detonated cell SHALL show its red highlight immediately. The animation SHALL respect the system animation setting and leave the final mine symbols stationary.
 
 #### Scenario: Watch the mine reveal
 - **WHEN** a loss shows a detonated mine and other mines at different distances
-- **THEN** the first symbol animates on the red tile, each following symbol animates as the wave reaches it, and nearer mines appear before farther mines.
+- **THEN** the first symbol animates on the red highlight, each following symbol animates as the wave reaches it, and nearer mines appear before farther mines.
 
 #### Scenario: Review or skip the motion
 - **WHEN** the player views a finished board after the animation or loses with system animations disabled
@@ -269,15 +269,17 @@ The app SHALL render its English and Vietnamese UI text and board clues with the
 - **THEN** the selected language uses the same UI typeface and its accented characters remain readable.
 
 ### Requirement: Board and gameplay colors
-Settled unmarked covered cells SHALL read as a continuous accent field. Revealed safe cells SHALL use the active background and the original foreground for each clue value. Flags SHALL use the original yellow fill with a flag glyph and incorrect flags SHALL use their original colors and slashed glyph. Ordinary revealed mines SHALL use a mine glyph on the background. The start, play, and result controls SHALL use the active palette.
+Settled unmarked covered cells SHALL read as a continuous accent field. Revealed safe cells SHALL use the active background and its text color for every clue. Flagged cells SHALL use a rounded inset highlight tinted from the active background and accent. The highlight SHALL match the shape and padding of the detonated mine's red highlight. A flagged cell SHALL show one flag glyph until its mine is revealed, then show one mine glyph within the same highlight. Ordinary revealed mines SHALL use a mine glyph on the accent field. Only the detonated mine SHALL use the red gameplay highlight. The start, play, and result controls SHALL use the active palette.
+
+The board SHALL have subtly rounded outer corners. The outline of edge-connected revealed and marked cells SHALL round inside and outside turns within the board. Where an accent-colored region meets a revealed or marked cell along the board edge, the accent-colored side of the join SHALL curve inward.
 
 #### Scenario: Compare a fresh board with a partially revealed board
 - **WHEN** the player starts a round and then reveals several safe cells in either appearance
-- **THEN** the unmarked covered area remains an accent field, the revealed region takes on the background color, and each clue keeps its original foreground.
+- **THEN** the unmarked covered area remains an accent field, and the revealed region uses the background and its text color.
 
 #### Scenario: Inspect tile states after a loss
 - **WHEN** the player loses after placing both correct and incorrect flags
-- **THEN** the plain covered area, flag glyph, slashed flag, ordinary mine, and red detonation are visually distinct.
+- **THEN** a correctly flagged cell displays one mine glyph on a tinted highlight, an incorrectly flagged cell displays one flag glyph on the same style of highlight, and ordinary mines appear on the accent field. The detonated cell alone has a red highlight.
 
 ### Requirement: Resume the saved board view
 Resume SHALL animate the unfinished board from a centered full-board view to its saved pan and zoom. The move SHALL use the same duration and easing as the first-reveal camera move. With Android animations disabled, Resume SHALL open at the saved view immediately.
