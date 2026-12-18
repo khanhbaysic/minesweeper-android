@@ -18,7 +18,9 @@ Run the Gradle wrapper from the project root. On macOS or Linux, use `./gradlew`
 | `.\gradlew.bat :app:testDebugUnitTest` | Run the JUnit 4 suite locally. |
 | `.\gradlew.bat :app:lintDebug` | Check Android code and resources with Android Lint. |
 
-After a successful debug build for an app change, install the APK on the owner's phone if ADB can positively identify it. Check both active ADB servers if the phone is missing from the default list. Target the physical phone explicitly and use `adb install -r` to preserve saved data. Skip installation if the phone is unavailable or the owner asks to skip it.
+After a successful debug build for an app change, check both active ADB servers for a connected physical phone. If ADB can positively identify the owner's phone, target it explicitly and use `adb install -r` to preserve saved data. If no such phone is available, use the dedicated emulator instance described below, explicitly target it in ADB, then install and launch the app there. Skip deployment if the owner asks to skip it.
+
+For any emulator deployment or test, use only the instance named `Minesweeper test` in MuMu Player or LDPlayer. If it already exists, reuse it whether it is stopped or running. If it does not exist in either emulator, create a new instance with that exact name. Start it if needed and wait for Android to boot before using it.
 
 ## Coding Style
 
@@ -29,5 +31,7 @@ Follow the official Kotlin style configured in `gradle.properties`. Use four spa
 Name test classes after the subject, as in `MinesweeperGameTest`, and methods after the behavior, such as `cornersAndEdgesDoNotWrapRows`. Use seeded randomness for reproducible board tests. There is no configured coverage threshold. For board layout changes, check zoom, scrolling to the last column, and long-press flagging on an emulator.
 
 ## Commits and Pull Requests
+
+When the owner asks you to commit, stage and commit all pending changes in the repository, including changes from other chats. Include staged and unstaged edits, deletions, and untracked files eligible for commit. From the repository root, use `git add -A` unless the owner explicitly limits the scope.
 
 This checkout has no Git history to establish a commit convention. Use short imperative subjects such as `Increase board cell size`. In a pull request, explain the player-visible change, link any related issue, and list the checks you ran. Include a screenshot for layout changes. Keep machine-specific `local.properties` and generated `build/` and `dist/` files out of commits.

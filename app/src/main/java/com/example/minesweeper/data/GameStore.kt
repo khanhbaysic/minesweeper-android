@@ -13,17 +13,22 @@ data class BoardCamera(val scale: Float, val boardX: Float, val boardY: Float)
 data class SavedGame(val game: GameState, val seconds: Int, val camera: BoardCamera?, val flagMode: Boolean)
 
 private const val FLAG_MODE_KEY = "flag_mode"
+private const val THEME_SNAPSHOT_KEY = "theme_catalog"
 
 /** One atomic preference edit stores the board and its result, preventing duplicate records. */
 class GameStore(context: Context) {
     private val preferences = context.getSharedPreferences("minesweeper", Context.MODE_PRIVATE)
 
-    fun themeMode(): ThemeMode = runCatching {
-        ThemeMode.valueOf(preferences.getString("theme_mode", null) ?: return ThemeMode.SYSTEM)
-    }.getOrDefault(ThemeMode.SYSTEM)
+    fun themeCatalog(): ThemeCatalog {
+        if (!preferences.contains(THEME_SNAPSHOT_KEY)) {
+            return decodeThemeSnapshot(null, runCatching { preferences.getString("theme_mode", null) }.getOrNull())
+        }
+        val snapshot = runCatching { preferences.getString(THEME_SNAPSHOT_KEY, null) }.getOrNull()
+        return decodeThemeSnapshot(snapshot, null)
+    }
 
-    fun saveThemeMode(mode: ThemeMode) {
-        preferences.edit().putString("theme_mode", mode.name).apply()
+    fun saveThemeCatalog(catalog: ThemeCatalog) {
+        preferences.edit().putString(THEME_SNAPSHOT_KEY, catalog.encodeSnapshot()).apply()
     }
 
     fun language(): AppLanguage = runCatching {

@@ -33,8 +33,31 @@
     <string name="theme_rose">Rose</string>
     <string name="theme_copper">Copper</string>
     <string name="theme_mint">Mint</string>
-    <string name="theme_galaxy">Galaxy</string>
+    <string name="theme_galaxy">Nebula</string>
     <string name="theme_seabed">Seabed</string>
+    <string name="theme_wine">Wine</string>
+    <string name="theme_creator">Theme Creator</string>
+    <string name="theme_close">Close Theme Creator</string>
+    <string name="theme_custom_number">Custom theme %1$d</string>
+    <string name="theme_accent">Accent</string>
+    <string name="theme_background">Background</string>
+    <string name="theme_preview">Preview</string>
+    <string name="theme_save">Save theme</string>
+    <string name="theme_revert">Revert</string>
+    <string name="theme_edit_named">Edit %1$s</string>
+    <string name="theme_delete_named">Delete %1$s</string>
+    <string name="theme_actions">Theme actions</string>
+    <string name="theme_hex_color">Hex color</string>
+    <string name="theme_hex_error">Enter six hexadecimal digits.</string>
+    <string name="theme_color_wheel">Color wheel</string>
+    <string name="theme_color_back">Back to theme</string>
+    <string name="theme_color_done">Use color</string>
+    <string name="theme_brightness">Brightness</string>
+    <string name="theme_new_slot">New Theme</string>
+    <string name="theme_name">Theme name</string>
+    <string name="theme_duplicate">A theme already uses these two colors.</string>
+    <string name="theme_move_earlier">Move earlier</string>
+    <string name="theme_move_later">Move later</string>
     <string name="language">Language</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_vietnamese" translatable="false">Tiếng Việt</string>

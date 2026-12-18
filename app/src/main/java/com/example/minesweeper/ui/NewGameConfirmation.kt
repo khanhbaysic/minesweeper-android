@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.minesweeper.R
+import com.example.minesweeper.ui.theme.LocalPalette
 import kotlin.math.roundToInt
 
 private const val CONFIRMATION_MOTION_MILLIS = 360
@@ -85,6 +86,7 @@ internal fun NewGameConfirmation(
     var panelBounds by remember { mutableStateOf<Rect?>(null) }
     var confirmLabelCenter by remember { mutableStateOf<Offset?>(null) }
     val colors = MaterialTheme.colorScheme
+    val confirmInk = LocalPalette.current.value.settingsTitleColor
     val panelColor = AlertDialogDefaults.containerColor
     val buttonBorder = ButtonDefaults.outlinedButtonBorder()
     val title = stringResource(R.string.new_game_question)
@@ -180,7 +182,7 @@ internal fun NewGameConfirmation(
             modifier = Modifier.matchParentSize().clearAndSetSemantics { hideFromAccessibility() },
             content = {
                 Text(
-                    label, color = lerp(colors.onSurface, colors.primary, expansion.value),
+                    label, color = lerp(colors.onSurface, confirmInk, expansion.value),
                     style = MaterialTheme.typography.labelLarge
                 )
             }

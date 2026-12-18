@@ -2,8 +2,12 @@ package com.example.minesweeper.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
+import com.example.minesweeper.data.ThemeCatalog
+import com.example.minesweeper.data.ThemeColors
 import com.example.minesweeper.data.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -87,6 +91,57 @@ class ThemeContrastTest {
             assertEquals(mode, mode.resolved(systemDark = false))
             assertEquals(mode, mode.resolved(systemDark = true))
         }
+    }
+
+    @Test
+    fun customColorsStayExactAndDerivedInkFitsTheSurfaces() {
+        val pairs = listOf(
+            Color(0xFF6A287E) to Color(0xFFFFF7FA),
+            Color(0xFF65EEC7) to Color(0xFF0D1F24),
+            Color(0xFF949494) to Color.White,
+            Color.White to Color(0xFF757575),
+            Color.Black to Color(0xFF767676),
+            Color(0xFF737577) to Color(0xFF737577)
+        )
+        for ((accent, background) in pairs) {
+            val colors = ThemeColors(accent.toArgb(), background.toArgb())
+            assertTrue(colors.isOpaque)
+            val palette = customPalette(colors)
+            assertEquals(accent, palette.accent)
+            assertEquals(background, palette.background)
+            assertContrast(palette.text, background)
+            assertContrast(palette.onAccent, accent)
+            assertContrast(palette.onFlaggedCell, palette.flaggedCellBackground)
+            for (fill in listOf(accent, background, palette.flaggedCellBackground, detonationBackground)) {
+                val panel = palette.panelBackground.compositeOver(fill)
+                assertContrast(palette.panelInk, panel)
+                assertContrast(palette.selectionRing, panel, minimum = 3f)
+            }
+        }
+    }
+
+    @Test
+    fun themeColorsMustBeOpaque() {
+        assertFalse(ThemeColors(0x7FFFFFFF, Color.Black.toArgb()).isOpaque)
+    }
+
+    @Test
+    fun ordinaryCustomTextUsesAnAccentTint() {
+        val accent = Color(0xFF6A287E)
+        val palette = customPalette(ThemeColors(accent.toArgb(), Color.White.toArgb()))
+        assertTrue(palette.text != Color.Black && palette.text != accent)
+        assertContrast(palette.text, palette.background)
+    }
+
+    @Test
+    fun catalogResolvesSavedCustomColorsAndKeepsSystemWithHiddenPresets() {
+        val colors = ThemeColors(0xFF6A287E.toInt(), 0xFFFFF7FA.toInt())
+        val catalog = ThemeCatalog.defaults().delete("LIGHT").delete("DARK")
+            .save(null, colors) { paletteForTheme(it, DarkPalette).asThemeColors() }
+        assertEquals(customPalette(colors), paletteForTheme(catalog.selected, DarkPalette))
+        val system = catalog.select("SYSTEM").selected
+        assertEquals(LightPalette, paletteForTheme(system, LightPalette))
+        assertEquals(DarkPalette, paletteForTheme(system, DarkPalette))
     }
 
     private fun assertContrast(foreground: Color, background: Color, minimum: Float = 4.5f) {

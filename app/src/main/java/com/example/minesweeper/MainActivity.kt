@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.minesweeper.ui.MinesweeperApp
-import com.example.minesweeper.data.GameStore
 import com.example.minesweeper.ui.theme.DarkPalette
 import com.example.minesweeper.ui.theme.LocalSystemPalette
+import com.example.minesweeper.ui.theme.asThemeColors
 import com.example.minesweeper.ui.theme.paletteForTheme
 import com.example.minesweeper.ui.theme.prefersLightInk
 import com.example.minesweeper.ui.theme.readSystemPalette
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initialTheme = GameStore(this).themeMode()
+        val initialTheme = model.state.value.themes.selected
         applyAppearance(paletteForTheme(initialTheme, readSystemPalette(this)).background)
         window.setBackgroundDrawable(windowBackground)
         setContent {
@@ -66,6 +66,11 @@ class MainActivity : ComponentActivity() {
                     onSelectFlagMode = model::selectFlagMode,
                     onNewGame = model::newGame,
                     onThemeSelected = model::selectTheme,
+                    onThemeSaved = { id, colors, name ->
+                        model.saveTheme(id, colors, name) { paletteForTheme(it, systemPalette).asThemeColors() }
+                    },
+                    onThemeDeleted = model::deleteTheme,
+                    onThemeMoved = model::moveTheme,
                     onThemeBackgroundChanged = ::applyAppearance,
                     onLanguageSelected = model::selectLanguage,
                     onHome = model::showHome,

@@ -30,6 +30,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -94,11 +95,11 @@ internal fun GameBoard(
     viewport: BoardViewport,
     onTap: (Int) -> Unit,
     onFlag: (Int) -> Unit,
+    lossComplete: State<Boolean>,
     modifier: Modifier = Modifier,
     fitPadding: PaddingValues = PaddingValues(0.dp),
     wave: RevealWave? = null,
     waveElapsed: State<Float>? = null,
-    lossComplete: Boolean = true,
     cellReveal: CellReveal? = null,
     openingFocusPadding: PaddingValues? = null,
     entranceElapsed: State<Float>? = null,
@@ -225,22 +226,14 @@ internal fun GameBoard(
                             Row(Modifier.graphicsLayer()) {
                                 repeat(columns) { column ->
                                     val index = row * columns + column
-                                    val lostMine = game.cells[index].mine && game.status == GameStatus.LOST
-                                    val arrival = if (lostMine) remember(wave, index) { wave?.arrivalMillis(index) }
-                                        else null
-                                    val visibleMine = if (lostMine && arrival != null && waveElapsed != null) {
-                                        val crossed by remember(waveElapsed, arrival) {
-                                            derivedStateOf { waveElapsed.value >= arrival }
-                                        }
-                                        crossed
-                                    } else lostMine
+                                    val cell = game.cells[index]
                                     BoardCell(
-                                        game, index, flagMode, tileSize, visibleMine, lossComplete, waveElapsed, arrival,
+                                        game, index, flagMode, tileSize, wave, waveElapsed, lossComplete,
                                         corners = cellCorners[index],
                                         cellAppearances = cellAppearances,
                                         inputEnabled = entranceComplete && !game.finished,
                                         onTap = {
-                                            if (game.status == GameStatus.READY && !flagMode && !game.cells[index].flagged) {
+                                            if (game.status == GameStatus.READY && !flagMode && !cell.flagged) {
                                                 viewport.requestOpeningFocus()
                                             }
                                             onTap(index)
@@ -314,10 +307,9 @@ private fun BoardCell(
     index: Int,
     flagMode: Boolean,
     tileSize: Dp,
-    visibleMine: Boolean,
-    lossComplete: Boolean,
+    lossWave: RevealWave?,
     waveElapsed: State<Float>?,
-    mineArrival: Float?,
+    lossComplete: State<Boolean>,
     corners: CellCorners,
     cellAppearances: List<State<Float>>,
     inputEnabled: Boolean,
@@ -327,8 +319,18 @@ private fun BoardCell(
     val cell = game.cells[index]
     val palette = LocalPalette.current
     val exploded = index == game.explodedIndex
-    val showMine = visibleMine || (cell.mine && (cell.revealed || game.status == GameStatus.WON))
-    val wrongFlag = game.status == GameStatus.LOST && lossComplete && cell.flagged && !cell.mine
+    val mineArrival = if (lossWave != null && cell.mine) {
+        remember(lossWave, index) { lossWave.arrivalMillis(index) }
+    } else null
+    // Observe the wave inside each mine cell so an arrival only recomposes that cell.
+    val waveReachedMine = if (mineArrival != null && waveElapsed != null && !cell.revealed) {
+        remember(waveElapsed, mineArrival) {
+            derivedStateOf { waveElapsed.value >= mineArrival }
+        }.value
+    } else true
+    val showMine = cell.mine &&
+        (cell.revealed || game.status == GameStatus.WON || (game.status == GameStatus.LOST && waveReachedMine))
+    val wrongFlag = game.status == GameStatus.LOST && cell.flagged && !cell.mine && lossComplete.value
     val flaggedMine = cell.flagged && showMine
     val covered = !cell.flagged && !showMine && !cell.revealed
     val marked = exploded || cell.flagged
@@ -338,6 +340,7 @@ private fun BoardCell(
         when {
             exploded -> detonationInk
             usesAccentFill -> colors.onAccent
+            cell.flagged -> colors.onFlaggedCell
             else -> colors.text
         }
     }
@@ -360,21 +363,20 @@ private fun BoardCell(
     val cellFontSize = with(LocalDensity.current) { (tileSize * .56f).toSp() }
     val interactions = remember { MutableInteractionSource() }
     val pressScale = remember { Animatable(1f) }
-    LaunchedEffect(interactions, game.finished) {
-        pressScale.snapTo(1f)
-        if (!game.finished) {
-            interactions.interactions.collectLatest { touch ->
-                if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
-                    pressScale.snapTo(1f)
-                } else when (touch) {
-                    is PressInteraction.Press -> pressScale.animateTo(.94f, tween(65))
-                    is PressInteraction.Release -> {
-                        if (pressScale.value > .975f) pressScale.animateTo(.94f, tween(45))
-                        pressScale.animateTo(1f, tween(125))
-                    }
-                    is PressInteraction.Cancel -> pressScale.animateTo(1f, tween(90))
-                    else -> Unit
+    // Let Compose dispose the listener with the cell instead of cancelling every listener at detonation.
+    LaunchedEffect(interactions) {
+        if (game.finished) return@LaunchedEffect
+        interactions.interactions.collectLatest { touch ->
+            if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
+                pressScale.snapTo(1f)
+            } else when (touch) {
+                is PressInteraction.Press -> pressScale.animateTo(.94f, tween(65))
+                is PressInteraction.Release -> {
+                    if (pressScale.value > .975f) pressScale.animateTo(.94f, tween(45))
+                    pressScale.animateTo(1f, tween(125))
                 }
+                is PressInteraction.Cancel -> pressScale.animateTo(1f, tween(90))
+                else -> Unit
             }
         }
     }
@@ -420,7 +422,7 @@ private fun BoardCell(
                 }
                 onDrawWithContent {
                     val appearance = if (safeOpened || playerFlagged) cellAppearances[index].value else 1f
-                    val press = pressScale.value
+                    val press = if (game.finished) 1f else pressScale.value
                     val colors = palette.value
                     // The board underlay already paints idle covered tiles.
                     if (appearance > 0f && (!covered || press != 1f)) {
@@ -466,13 +468,19 @@ private fun BoardCell(
     ) {
         when {
             showMine -> {
+                val popScale = if (waveElapsed != null && mineArrival != null) {
+                    remember(waveElapsed, mineArrival, exploded) {
+                        // Stop updating the icon's layer once the shared clock passes its pop.
+                        derivedStateOf(structuralEqualityPolicy()) {
+                            val progress = RevealWave.popProgress(waveElapsed.value - mineArrival)
+                            if (exploded) .62f + .38f * progress else progress
+                        }
+                    }
+                } else null
                 MineIcon(
                     foreground,
                     Modifier.fillMaxSize(.60f).graphicsLayer {
-                        val scale = if (waveElapsed != null && mineArrival != null) {
-                            val progress = RevealWave.popProgress(waveElapsed.value - mineArrival)
-                            if (exploded) .62f + .38f * progress else progress
-                        } else 1f
+                        val scale = popScale?.value ?: 1f
                         scaleX = scale
                         scaleY = scale
                     }

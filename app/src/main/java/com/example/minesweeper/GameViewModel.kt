@@ -9,7 +9,9 @@ import com.example.minesweeper.data.BoardCamera
 import com.example.minesweeper.data.GameStore
 import com.example.minesweeper.data.MatchResult
 import com.example.minesweeper.data.Record
-import com.example.minesweeper.data.ThemeMode
+import com.example.minesweeper.data.ThemeCatalog
+import com.example.minesweeper.data.ThemeChoice
+import com.example.minesweeper.data.ThemeColors
 import com.example.minesweeper.data.recordCompletion
 import com.example.minesweeper.game.*
 import kotlinx.coroutines.Job
@@ -25,7 +27,7 @@ data class GameUiState(
     val seconds: Int = 0,
     val flagMode: Boolean = false,
     val records: Map<Difficulty, Record> = emptyMap(),
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themes: ThemeCatalog = ThemeCatalog.defaults(),
     val language: AppLanguage = AppLanguage.ENGLISH,
     val roundId: Int = 0,
     val boardOpen: Boolean = false,
@@ -44,7 +46,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow(GameUiState(
         game = saved?.game ?: GameState(), seconds = saved?.seconds ?: 0, flagMode = saved?.flagMode ?: false,
         records = store.records(),
-        themeMode = store.themeMode(), language = store.language(), recentMatches = store.recentMatches(),
+        themes = store.themeCatalog(), language = store.language(), recentMatches = store.recentMatches(),
         camera = saved?.camera
     ))
     val state = mutableState.asStateFlow()
@@ -88,10 +90,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         store.saveCamera(camera)
     }
 
-    fun selectTheme(mode: ThemeMode) {
-        if (mode == state.value.themeMode) return
-        mutableState.value = state.value.copy(themeMode = mode)
-        store.saveThemeMode(mode)
+    fun selectTheme(id: String) = updateThemes { it.select(id) }
+
+    fun saveTheme(id: String?, colors: ThemeColors, name: String?, colorsOf: (ThemeChoice) -> ThemeColors): String? {
+        val current = state.value.themes
+        val next = current.save(id, colors, name, colorsOf)
+        if (next == current) return null
+        updateThemes { next }
+        return id ?: next.selectedId
+    }
+
+    fun deleteTheme(id: String) = updateThemes { it.delete(id) }
+
+    fun moveTheme(id: String, destination: Int) = updateThemes { it.move(id, destination) }
+
+    private inline fun updateThemes(change: (ThemeCatalog) -> ThemeCatalog) {
+        val current = state.value
+        val themes = change(current.themes)
+        if (themes == current.themes) return
+        store.saveThemeCatalog(themes)
+        mutableState.value = current.copy(themes = themes)
     }
 
     fun selectLanguage(language: AppLanguage) {

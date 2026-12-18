@@ -114,7 +114,7 @@ import com.example.minesweeper.GameUiState
 import com.example.minesweeper.R
 import com.example.minesweeper.data.AppLanguage
 import com.example.minesweeper.data.BoardCamera
-import com.example.minesweeper.data.ThemeMode
+import com.example.minesweeper.data.ThemeColors
 import com.example.minesweeper.game.Difficulty
 import com.example.minesweeper.game.GameStatus
 import com.example.minesweeper.ui.theme.LocalPalette
@@ -167,7 +167,10 @@ fun MinesweeperApp(
     onFlag: (Int) -> Unit,
     onSelectFlagMode: (Boolean) -> Unit,
     onNewGame: (Difficulty) -> Unit,
-    onThemeSelected: (ThemeMode) -> Unit,
+    onThemeSelected: (String) -> Unit,
+    onThemeSaved: (String?, ThemeColors, String?) -> String?,
+    onThemeDeleted: (String) -> Unit,
+    onThemeMoved: (String, Int) -> Unit,
     onThemeBackgroundChanged: (Color) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
     onHome: () -> Unit,
@@ -183,6 +186,8 @@ fun MinesweeperApp(
     val inputMode = LocalInputModeManager.current
     var restoreGearFocus by remember { mutableStateOf(false) }
     var paletteExpanded by rememberSaveable(state.boardOpen) { mutableStateOf(false) }
+    var creatorOpen by remember(state.boardOpen, paletteExpanded) { mutableStateOf(false) }
+    var previewColors by remember(creatorOpen) { mutableStateOf<ThemeColors?>(null) }
     var pendingDifficulty by rememberSaveable(state.roundId) { mutableStateOf<Difficulty?>(null) }
     var confirmationDecision by rememberSaveable(state.roundId) { mutableStateOf<Boolean?>(null) }
     val confirmationTransition = updateTransition(
@@ -266,13 +271,13 @@ fun MinesweeperApp(
         viewport.interruptCamera()
         onHome()
     }
-    BackHandler((state.boardOpen || paletteExpanded) && !settingsVisible && pendingDifficulty == null) {
+    BackHandler((state.boardOpen || paletteExpanded) && !creatorOpen && !settingsVisible && pendingDifficulty == null) {
         if (paletteExpanded) paletteExpanded = false else goHome()
     }
     BackHandler(settingsVisible, onBack = dismissSettings)
     BackHandler(confirmationVisible) { decideNewGame(false) }
 
-    ProvideAnimatedPalette(state.themeMode, onThemeBackgroundChanged) {
+    ProvideAnimatedPalette(state.themes.selected, onThemeBackgroundChanged, previewColors.takeIf { creatorOpen }) {
         val palette = LocalPalette.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(palette.value.background) }) {
             Box(Modifier.fillMaxSize().screenInput(!settingsVisible && !confirmationVisible).graphicsLayer {
@@ -283,7 +288,7 @@ fun MinesweeperApp(
                     transitionSpec = { screenFade().using(null) }
                 ) { boardOpen ->
                     val active = boardOpen == state.boardOpen && transition.currentState == EnterExitState.Visible
-                    val placement = Modifier.fillMaxSize().screenInput(active)
+                    val placement = Modifier.fillMaxSize().screenInput(active && !creatorOpen)
                     if (boardOpen) {
                         RoundBoard(
                             state, viewport, onTap, onFlag, onSelectFlagMode,
@@ -337,11 +342,12 @@ fun MinesweeperApp(
                         }
                     }
                 }
-                PaletteMaterialTheme {
+                PaletteMaterialTheme(panel = state.boardOpen) {
                     val colors = MaterialTheme.colorScheme
                     val headerBackground = if (state.boardOpen) palette.value.panelBackground else colors.background
                     Surface(
-                        modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = it.height },
+                        modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerHeight = it.height }
+                            .screenInput(!creatorOpen),
                         color = headerBackground,
                         contentColor = if (state.boardOpen) colors.onSurface else colors.onBackground,
                         shadowElevation = if (state.boardOpen) 2.dp else 0.dp
@@ -356,12 +362,18 @@ fun MinesweeperApp(
                         )
                     }
                     PalettePicker(
-                        selected = state.themeMode,
+                        catalog = state.themes,
                         expanded = paletteExpanded,
+                        creatorOpen = creatorOpen,
+                        onOpenCreator = { creatorOpen = true },
+                        onCloseCreator = { creatorOpen = false },
                         onSelect = onThemeSelected,
-                        modifier = Modifier.align(Alignment.TopEnd)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                            .padding(top = headerBottom, end = 4.dp, bottom = 8.dp)
+                        onSave = onThemeSaved,
+                        onPreviewColors = { previewColors = it },
+                        onDelete = onThemeDeleted,
+                        onMove = onThemeMoved,
+                        headerBottom = headerBottom,
+                        modifier = Modifier.matchParentSize()
                     )
                 }
             }
@@ -458,7 +470,7 @@ private fun RoundBoard(
     }
     val duration = revealMillis.toFloat()
     val elapsed = remember(wave) { wave?.let { Animatable(if (waveStarted) duration else 0f) } }
-    val lossComplete by remember(elapsed, viewport) {
+    val lossComplete = remember(elapsed, viewport, duration) {
         derivedStateOf { elapsed == null || (elapsed.value >= duration && !viewport.isFittingAfterRoundEnd) }
     }
 
@@ -477,7 +489,7 @@ private fun RoundBoard(
     val controls = when {
         game.status == GameStatus.WON && !winHistoryReady -> RoundControls.MODE
         game.status == GameStatus.WON && !closedWin -> RoundControls.HISTORY
-        game.finished && lossComplete -> RoundControls.REPLAY
+        game.finished && lossComplete.value -> RoundControls.REPLAY
         else -> RoundControls.MODE
     }
     val replayVerticalPadding = 10.dp
@@ -507,8 +519,8 @@ private fun RoundBoard(
         )
         key(state.roundId) {
             GameBoard(
-                game, state.flagMode, viewport, onTap, onFlag, Modifier.matchParentSize(), fitPadding,
-                wave, elapsed?.asState(), lossComplete, state.cellReveal,
+                game, state.flagMode, viewport, onTap, onFlag, lossComplete, Modifier.matchParentSize(), fitPadding,
+                wave, elapsed?.asState(), state.cellReveal,
                 openingFocusPadding = if (state.boardOpen) PaddingValues.Absolute(
                     left = leftMargin, top = topMargin, right = rightMargin,
                     bottom = bottomMargin + modeSwitchHeight + 8.dp
@@ -566,15 +578,17 @@ private fun RoundBoard(
                                 val replayBackground = LocalPalette.current.value.panelBackground
                                 val replayOutline = MaterialTheme.colorScheme.outlineVariant
                                 val replayShape = MaterialTheme.shapes.extraLarge
-                                NextRoundActions(
-                                    nextDifficulty, onDifficultyChange, onNewGame,
-                                    resultPlacement.then(sharedPanel).then(resultWidth)
-                                        .onSizeChanged { replayHeight = with(density) { it.height.toDp() } }
-                                        .background(replayBackground, replayShape)
-                                        .border(1.dp, replayOutline, replayShape)
-                                        .padding(horizontal = 12.dp, vertical = replayVerticalPadding),
-                                    enabled = content == controls
-                                )
+                                PaletteMaterialTheme(panel = true) {
+                                    NextRoundActions(
+                                        nextDifficulty, onDifficultyChange, onNewGame,
+                                        resultPlacement.then(sharedPanel).then(resultWidth)
+                                            .onSizeChanged { replayHeight = with(density) { it.height.toDp() } }
+                                            .background(replayBackground, replayShape)
+                                            .border(1.dp, replayOutline, replayShape)
+                                            .padding(horizontal = 12.dp, vertical = replayVerticalPadding),
+                                        enabled = content == controls
+                                    )
+                                }
                             }
                         }
                     }

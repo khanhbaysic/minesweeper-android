@@ -7,7 +7,7 @@ Let players select and retain a comfortable light or dark appearance across the 
 ## Requirements
 
 ### Requirement: Manual theme selection
-A top-right palette button SHALL toggle a theme column that opens downward on the start, play, and result screens. Each swatch SHALL show an accent circle inside a background circle. A thick ring and accessible state SHALL mark the selection. The picker SHALL offer System, Light, Dark, Iris, Rose, Copper, Mint, Galaxy, and Seabed. Theme selection SHALL ease the background, accent, and text colors together over 400 ms at the default Android animation speed.
+A top-right palette button SHALL toggle a theme column that opens downward on the start, play, and result screens. Each swatch SHALL show an accent circle inside a background circle. A thick ring and accessible state SHALL mark the selection. The picker SHALL offer System, Light, Dark, Iris, Rose, Copper, Mint, Nebula, Seabed, and Wine. Theme selection SHALL ease the background, accent, and text colors together over 400 ms at the default Android animation speed.
 
 #### Scenario: Switch to dark appearance
 - **WHEN** the player selects Dark while using a light appearance
@@ -73,7 +73,7 @@ The app SHALL retain the selected theme across new rounds, difficulty changes, a
 - **THEN** it follows the device appearance and restores any readable saved game and records.
 
 #### Scenario: Restart after choosing a new theme
-- **WHEN** a player selects Iris, Rose, Copper, Mint, Galaxy, or Seabed and restarts the app
+- **WHEN** a player selects Iris, Rose, Copper, Mint, Nebula, Seabed, or Wine and restarts the app
 - **THEN** the start screen and the resumed or new round use the selected theme, and its swatch retains the selection ring.
 
 ### Requirement: Theme coverage and legibility
@@ -96,7 +96,7 @@ Themes SHALL cover app surfaces, controls, dialogs, board cells, and system bar 
 - **THEN** the app uses the corresponding light or dark device palette, with built-in Light or Dark as the fallback on Android versions before 12.
 
 #### Scenario: Distinguish the new themes
-- **WHEN** the player uses Iris, Rose, Copper, Mint, Galaxy, or Seabed
+- **WHEN** the player uses Iris, Rose, Copper, Mint, Nebula, Seabed, or Wine
 - **THEN** the accent contrasts with the background by at least 4.5:1, and the active selection ring contrasts with the picker surface by at least 3:1.
 
 ### Requirement: Continue play while changing appearance

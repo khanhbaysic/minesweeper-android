@@ -3,87 +3,115 @@
 ## ADDED Requirements
 
 ### Requirement: Theme management menu
-The theme column SHALL end with a plus button that expands from its position into the Theme Creator pop-up. The pop-up SHALL show every available theme in a horizontally scrollable swatch row ordered like the main picker, the color selectors with their preview, and a Delete theme action. The controls SHALL use the selected app language and expose accessible names and relevant states.
+The theme column SHALL end with a plus button. Pressing it SHALL morph the column into Theme Creator for a new slot. The morph SHALL reverse on dismissal. A long press on a swatch SHALL slide an icon-only Edit and Delete menu out to its left while the finger is still down. The controls SHALL use the selected language and expose accessible names and states.
+
+#### Scenario: Hold a swatch before dragging
+- **WHEN** the player releases a hold without movement
+- **THEN** the menu remains open. Starting a drag instead dismisses the menu for the rest of that gesture.
 
 #### Scenario: Open the pop-up after the last swatch
 - **WHEN** the player scrolls to the end of the theme column on a compact screen and presses the plus button
-- **THEN** the swatch row, color selectors, preview, and actions are reachable within the safe area, and the theme column and board retain their positions.
+- **THEN** the new slot's color selectors, preview, and Save action are reachable within the safe area, and the theme column and board retain their positions.
 
 #### Scenario: Dismiss the pop-up
 - **WHEN** the player presses Android Back or taps outside the pop-up with no confirmation or color control open above it
-- **THEN** the plus button returns, the theme picker stays open with the current selection, and any unsaved color draft is discarded.
+- **THEN** the picker panel returns to its previous position and scroll offset, retains the current theme selection, and discards any unsaved color draft. Keyboard focus returns to the plus with an outline, and touch dismissal leaves its background clear.
 
 #### Scenario: Open with Android animations disabled
 - **WHEN** the player presses the plus button with Android animations disabled
 - **THEN** the pop-up opens immediately.
 
 ### Requirement: Create a custom theme
-The pop-up SHALL show separate selectors for an opaque accent and background, with a live preview beside the selectors. The preview SHALL show both colors and automatically derived text. Saving SHALL append a distinctly identified swatch to both the pop-up row and the main picker, above the plus button, and apply it through the standard theme transition.
+The panel SHALL show separate selectors for an opaque accent and background, with a preview beside the selectors. Each selector SHALL open a page with a color wheel, brightness, and exact hex entry. Choosing a color SHALL return to the preview and update it. Saving a new slot SHALL append a distinctly identified swatch to the picker before the plus button and apply it through the standard theme transition.
 
 #### Scenario: Adjust the two color selectors
-- **WHEN** the player opens Theme Creator and changes either color
-- **THEN** the adjacent preview updates immediately with both colors and the derived text, while the currently applied theme stays active.
+- **WHEN** the player opens the Accent or Background page, chooses a color on the wheel, and uses the chosen color
+- **THEN** the preview shows both draft colors and derived text, and the selected theme ID stays active.
+
+#### Scenario: Edit an existing slot
+- **WHEN** the player presses Edit on a preset or custom swatch's menu
+- **THEN** its colors load in Theme Creator and the selected theme stays active. Saving keeps the edited swatch's identity and position.
+
+#### Scenario: Name a save slot
+- **WHEN** the player opens an editable slot
+- **THEN** its current name appears in an editable field. Presets start with their localized names and a new slot starts with the localized “New Theme” name. Saving a rename updates the swatch and its menu while preserving the slot's colors, order, and ID.
+
+#### Scenario: Preview edits across the app
+- **WHEN** the player changes the active theme's draft color, including while using the color wheel
+- **THEN** the app SHALL ease into the draft palette using the normal 400 ms theme transition. The stored colors SHALL stay in effect for persistence until Save.
+
+#### Scenario: Edit an inactive theme
+- **WHEN** the player edits or saves an inactive theme
+- **THEN** the editor shows that slot's draft colors and the app keeps the selected palette. Switching to the edited theme applies its saved palette.
+
+#### Scenario: Revert an edit
+- **WHEN** the player selects Revert
+- **THEN** the app SHALL ease back to the last saved colors and Theme Creator SHALL remain open with the saved colors loaded.
+
+#### Scenario: Prevent duplicate slots
+- **WHEN** the draft has the same accent and background as another available theme, or matches the edited slot without changes
+- **THEN** Save is disabled. The player can adjust either color to save a distinct pair.
 
 #### Scenario: Save the previewed colors
-- **WHEN** the player chooses a valid accent and background and saves the preview
+- **WHEN** the player selects the trailing plus, chooses a distinct pair of opaque colors, and saves the preview
 - **THEN** the picker shows both chosen colors in the new swatch and marks it selected, and the app uses the previewed palette across screens.
 
 #### Scenario: Cancel creation
 - **WHEN** the player changes either color and dismisses the pop-up without saving the draft
-- **THEN** the draft is discarded, and any completed reorders or confirmed deletions stay in effect.
+- **THEN** the draft is discarded, the app returns to the saved palette, and any completed reorders or deletions stay in effect.
 
 ### Requirement: Custom theme legibility
-A saved custom theme SHALL preserve the two chosen colors, with at least 3:1 contrast between them. Derived text SHALL achieve at least 4.5:1 contrast on its settled background surfaces, including revealed clues and primary actions. The active selection ring SHALL achieve at least 3:1 contrast on the picker surface.
+A saved theme SHALL preserve the two chosen opaque colors, including matching colors. Derived text SHALL achieve at least 4.5:1 contrast on its settled background surfaces, including revealed clues and primary actions. The active selection ring SHALL achieve at least 3:1 contrast on the picker surface.
 
-#### Scenario: Choose colors that are too similar
-- **WHEN** the chosen accent and background provide less than 3:1 contrast
-- **THEN** the pop-up explains that the player needs to adjust one of the colors and prevents saving until the pair meets the threshold.
+#### Scenario: Save matching colors
+- **WHEN** the player chooses the same opaque color for the accent and background and the pair is unique in the catalog
+- **THEN** Save is available and reopening the slot shows the exact pair.
 
 #### Scenario: Preview distinct light and dark pairs
 - **WHEN** the player changes the accent or background to another valid color pair
 - **THEN** the preview updates the palette and automatically adjusts the accent-tinted text to maintain readable contrast.
 
 ### Requirement: Delete a theme
-The player SHALL be able to tap a custom theme or built-in preset in the horizontal row to mark it for deletion. The Delete button SHALL be enabled only for a marked deletable theme and SHALL open a confirmation naming that theme. System SHALL remain selectable as an appearance and protected from deletion. The row and main picker SHALL remove a deleted theme immediately and keep the remaining themes in the same relative order.
+Delete in the swatch menu SHALL remove its theme immediately and animate the remaining swatches into place in their existing relative order. System SHALL remain selectable as an appearance and protected from editing and deletion.
 
-#### Scenario: Mark a theme and press Delete
-- **WHEN** the player taps a deletable swatch in the pop-up
-- **THEN** the pop-up identifies the marked theme visually and through accessibility, the current appearance stays active, and pressing Delete asks for confirmation of the marked theme.
+#### Scenario: Select a slot and press Delete
+- **WHEN** the player holds and releases a deletable swatch without dragging and presses Delete
+- **THEN** that swatch disappears and the remaining swatches animate into place.
 
 #### Scenario: Tap System in the pop-up
-- **WHEN** the player taps System in the horizontal row
-- **THEN** the Delete button is unavailable and the current appearance stays active.
+- **WHEN** the player opens System's swatch menu
+- **THEN** editing and deletion are unavailable, and the current appearance stays active.
 
 #### Scenario: Delete the active theme
-- **WHEN** the player confirms deletion of the active custom or built-in theme
+- **WHEN** the player presses Delete on the active custom or built-in theme
 - **THEN** the theme disappears, System is selected immediately, and the app transitions to the System palette.
 
 #### Scenario: Delete an inactive theme
-- **WHEN** the player confirms deletion of a different theme
+- **WHEN** the player presses Delete on a different theme
 - **THEN** the theme disappears and the active selection and palette stay the same.
 
-#### Scenario: Cancel deletion
-- **WHEN** the player dismisses the confirmation
+#### Scenario: Dismiss the swatch menu
+- **WHEN** the player dismisses the menu without selecting either action
 - **THEN** the target theme stays in the picker and the selection stays the same.
 
 #### Scenario: System is the only visible theme
 - **WHEN** the player opens theme management after deleting every other theme
-- **THEN** the row shows System, the color selectors and preview are available, and there is no available delete or move action.
+- **THEN** the row shows System and the trailing plus. The player can create a slot, and System has no delete or move action.
 
 ### Requirement: Reorder visible themes
-The player SHALL be able to press and hold any swatch, including System, then drag it horizontally to a new position in the pop-up. The row SHALL show where the swatch will land. A completed drop SHALL update both theme views immediately and persist the order while keeping the currently selected theme active.
+The player SHALL be able to press and hold any swatch, including System, then drag it vertically in the picker. Neighboring swatches SHALL shift into their provisional positions during the drag. A completed drop SHALL persist the order while keeping the currently selected theme active.
 
 #### Scenario: Move a custom theme among built-in themes
 - **WHEN** the player holds and drags a custom swatch to a position before a built-in preset, then releases it
-- **THEN** both theme views show the custom theme before that preset, the same theme stays selected, and the plus button stays below the final swatch in the main picker.
+- **THEN** the picker shows the custom theme before that preset, the same theme stays selected, and the plus button stays below the final swatch.
 
 #### Scenario: Move the System swatch
 - **WHEN** the player holds and drags System away from the first position
 - **THEN** it appears in its new position and continues to preview the device palette.
 
-#### Scenario: Reach swatches outside the visible row
-- **WHEN** the swatches extend beyond the width of the pop-up
-- **THEN** the player can swipe horizontally to browse or hold a dragged swatch near either edge to scroll toward an offscreen drop position.
+#### Scenario: Reach swatches outside the visible column
+- **WHEN** the swatches extend beyond the height of the picker
+- **THEN** the player can swipe to browse or hold a dragged swatch near the top or bottom to scroll toward an offscreen drop position.
 
 #### Scenario: Cancel a drag
 - **WHEN** the drag is interrupted before drop
@@ -91,12 +119,12 @@ The player SHALL be able to press and hold any swatch, including System, then dr
 
 #### Scenario: Reorder with assistive input
 - **WHEN** the player invokes a swatch's move-earlier or move-later action with a screen reader or keyboard
-- **THEN** the swatch moves one position when possible, and both theme views reflect the new order.
+- **THEN** the swatch moves one position when possible, and the picker reflects the new order.
 
 ## MODIFIED Requirements
 
 ### Requirement: Manual theme selection
-A top-right palette button SHALL toggle a theme column that opens downward on the start, play, and result screens. Each swatch SHALL show an accent circle inside a background circle. A thick ring and accessible state SHALL mark the selection. The default picker SHALL offer System, Light, Dark, Iris, Rose, Copper, Mint, Galaxy, and Seabed in that order. Theme selection SHALL ease the background, accent, and text colors together over 400 ms at the default Android animation speed.
+A top-right palette button SHALL toggle a theme column that opens downward on the start, play, and result screens. Each swatch SHALL show an accent circle inside a background circle. A thick ring and accessible state SHALL mark the selection. The default picker SHALL offer System, Light, Dark, Iris, Rose, Copper, Mint, Nebula, Seabed, and Wine in that order. Theme selection SHALL ease the background, accent, and text colors together over 400 ms at the default Android animation speed.
 
 #### Scenario: Switch to dark appearance
 - **WHEN** the player selects Dark while using a light appearance
@@ -162,7 +190,7 @@ The app SHALL retain the selected theme and the theme catalog across new rounds,
 - **THEN** it follows the device appearance and restores any readable saved game and records.
 
 #### Scenario: Restart after choosing a new theme
-- **WHEN** a player selects Iris, Rose, Copper, Mint, Galaxy, or Seabed and restarts the app
+- **WHEN** a player selects Iris, Rose, Copper, Mint, Nebula, Seabed, or Wine and restarts the app
 - **THEN** the start screen and the resumed or new round use the selected theme, and its swatch retains the selection ring.
 
 #### Scenario: Follow System after deleting Light and Dark

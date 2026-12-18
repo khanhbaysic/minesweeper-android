@@ -262,7 +262,7 @@ internal fun WinResults(
         modifier,
         shape = MaterialTheme.shapes.extraLarge,
         color = palette.panelBackground,
-        contentColor = palette.text,
+        contentColor = palette.panelInk,
         border = BorderStroke(1.dp, colors.outlineVariant)
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -275,7 +275,7 @@ internal fun WinResults(
             Text(
                 stringResource(R.string.recent_matches),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.panelInk
             )
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -284,7 +284,7 @@ internal fun WinResults(
                 matches.forEachIndexed { index, match ->
                     Surface(
                         color = if (index == 0) palette.accent else Color.Transparent,
-                        contentColor = if (index == 0) palette.onAccent else palette.text,
+                        contentColor = if (index == 0) palette.onAccent else palette.panelInk,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
