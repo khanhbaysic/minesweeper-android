@@ -42,14 +42,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -145,7 +149,7 @@ internal fun GameBoard(
                             safeWave?.arrivalMillis(index)?.roundToInt() ?: 0,
                             RevealWave.popEasing
                         )
-                        cell.flagged && !game.finished -> tween(RevealWave.POP_MILLIS, easing = RevealWave.popEasing)
+                        !game.finished -> tween(RevealWave.POP_MILLIS, easing = RevealWave.popEasing)
                         else -> snap()
                     },
                     label = "Cell appearance"
@@ -392,6 +396,59 @@ private fun BoardCell(
             .drawWithCache {
                 val radius = 2.5.dp.toPx().coerceAtMost(size.minDimension * .2f)
                 val markInset = 2.dp.toPx().coerceAtMost(size.minDimension * .1f)
+                val outlineWidth = 1.2.dp.toPx().coerceAtMost(size.minDimension * .16f)
+                val endGap = size.minDimension * .18f
+                val flagFill = Path()
+                val leftNeighbor = (index - 1).takeIf { index % columns > 0 }
+                val rightNeighbor = (index + 1).takeIf { index % columns < columns - 1 }
+                val topNeighbor = (index - columns).takeIf { it >= 0 }
+                val bottomNeighbor = (index + columns).takeIf { it < game.cells.size }
+
+                fun outlineInset(neighbor: Int?): Float {
+                    val adjacent = neighbor?.let(game.cells::get)
+                    val sharesOutline = adjacent != null && (adjacent.flagged || adjacent.revealed)
+                    return if (sharesOutline) 0f else markInset * .55f
+                }
+
+                val outlineLeft = outlineInset(leftNeighbor)
+                val outlineTop = outlineInset(topNeighbor)
+                val outlineRight = size.width - outlineInset(rightNeighbor)
+                val outlineBottom = size.height - outlineInset(bottomNeighbor)
+
+                fun DrawScope.drawOutline(
+                    color: Color,
+                    left: Float = 1f,
+                    top: Float = 1f,
+                    right: Float = 1f,
+                    bottom: Float = 1f
+                ) = clipRect {
+                    // The two halves of a shared stroke meet at the cell boundary.
+                    if (left > 0f) {
+                        drawLine(
+                            color, Offset(outlineLeft, endGap), Offset(outlineLeft, size.height - endGap),
+                            outlineWidth, cap = StrokeCap.Round, alpha = left
+                        )
+                    }
+                    if (top > 0f) {
+                        drawLine(
+                            color, Offset(endGap, outlineTop), Offset(size.width - endGap, outlineTop),
+                            outlineWidth, cap = StrokeCap.Round, alpha = top
+                        )
+                    }
+                    if (right > 0f) {
+                        drawLine(
+                            color, Offset(outlineRight, endGap), Offset(outlineRight, size.height - endGap),
+                            outlineWidth, cap = StrokeCap.Round, alpha = right
+                        )
+                    }
+                    if (bottom > 0f) {
+                        drawLine(
+                            color, Offset(endGap, outlineBottom), Offset(size.width - endGap, outlineBottom),
+                            outlineWidth, cap = StrokeCap.Round, alpha = bottom
+                        )
+                    }
+                }
+
                 val roundedTile = if (corners.rounded.isEmpty()) null else {
                     fun radiusAt(corner: CellCorner) = CornerRadius(if (corner in corners.rounded) radius else 0f)
                     Path().apply {
@@ -421,29 +478,65 @@ private fun BoardCell(
                     }
                 }
                 onDrawWithContent {
-                    val appearance = if (safeOpened || playerFlagged) cellAppearances[index].value else 1f
+                    val cellProgress = cellAppearances[index].value
+                    val flagProgress = when {
+                        playerFlagged || (covered && !game.finished) -> cellProgress
+                        cell.flagged -> 1f
+                        else -> 0f
+                    }
+                    val appearance = when {
+                        safeOpened -> cellProgress
+                        cell.flagged || flagProgress > 0f -> flagProgress
+                        else -> 1f
+                    }
                     val press = if (game.finished) 1f else pressScale.value
                     val colors = palette.value
                     // The board underlay already paints idle covered tiles.
-                    if (appearance > 0f && (!covered || press != 1f)) {
-                        val background = if (usesAccentFill) colors.accent else colors.background
+                    if (appearance > 0f && (!covered || flagProgress > 0f || press != 1f)) {
+                        val outlineColor = lerp(colors.text, colors.accent, .7f).copy(alpha = .55f)
+                        val background = when {
+                            covered && flagProgress > 0f -> lerp(colors.accent, colors.background, flagProgress)
+                            usesAccentFill -> colors.accent
+                            else -> colors.background
+                        }
                         fun drawTile() {
                             drawRect(background)
-                            if (marked) {
+                            if (flagProgress > 0f) {
+                                fun edgeExposure(neighbor: Int?): Float {
+                                    val adjacent = neighbor?.let(game.cells::get) ?: return 1f
+                                    if (game.finished) return if (adjacent.flagged) 0f else 1f
+                                    if (adjacent.revealed) return 1f
+                                    return 1f - minOf(flagProgress, cellAppearances[neighbor].value)
+                                }
+
+                                val left = edgeExposure(leftNeighbor)
+                                val top = edgeExposure(topNeighbor)
+                                val right = edgeExposure(rightNeighbor)
+                                val bottom = edgeExposure(bottomNeighbor)
+                                flagFill.reset()
+                                flagFill.addRoundRect(
+                                    RoundRect(
+                                        Rect(
+                                            markInset * left, markInset * top,
+                                            size.width - markInset * right, size.height - markInset * bottom
+                                        ),
+                                        CornerRadius(radius * minOf(left, top)),
+                                        CornerRadius(radius * minOf(right, top)),
+                                        CornerRadius(radius * minOf(right, bottom)),
+                                        CornerRadius(radius * minOf(left, bottom))
+                                    )
+                                )
+                                drawPath(flagFill, lerp(colors.accent, colors.flaggedCellBackground, flagProgress))
+                                drawOutline(outlineColor, left, top, right, bottom)
+                            } else if (exploded) {
                                 drawRoundRect(
-                                    if (exploded) detonationBackground else colors.flaggedCellBackground,
+                                    detonationBackground,
                                     topLeft = Offset(markInset, markInset),
                                     size = Size(size.width - 2 * markInset, size.height - 2 * markInset),
                                     cornerRadius = CornerRadius(radius)
                                 )
                             } else if (safeOpened) {
-                                val edge = .5.dp.toPx().coerceAtMost(size.minDimension * .15f)
-                                drawRect(
-                                    foreground().copy(alpha = .13f),
-                                    topLeft = Offset(edge / 2, edge / 2),
-                                    size = Size(size.width - edge, size.height - edge),
-                                    style = Stroke(edge)
-                                )
+                                drawOutline(outlineColor)
                             }
                             this@onDrawWithContent.drawContent()
                             if (press < 1f && covered) drawRect(foreground().copy(alpha = (1f - press) * 2f))
